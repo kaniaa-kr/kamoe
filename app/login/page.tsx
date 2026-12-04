@@ -27,7 +27,7 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <Suspense fallback={<LoginForm nextPath="/import" />}>
+        <Suspense fallback={<LoginForm nextPath="/" />}>
           <LoginFormWithParams />
         </Suspense>
 

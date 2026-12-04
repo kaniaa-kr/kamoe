@@ -1,5 +1,4 @@
-import { APP_NAME, APP_TAGLINE } from "@/lib/constants";
-import { LogoutButton } from "../logout-button";
+import { AppHeader } from "@/components/app-header";
 import { ImportClient } from "./import-client";
 
 export const metadata = {
@@ -9,15 +8,7 @@ export const metadata = {
 export default function ImportPage() {
   return (
     <main className="flex flex-1 flex-col">
-      <header className="border-b border-zinc-200 bg-white">
-        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-5 py-4">
-          <div>
-            <p className="text-lg font-semibold tracking-tight text-zinc-950">{APP_NAME}</p>
-            <p className="text-xs text-zinc-500">{APP_TAGLINE}</p>
-          </div>
-          <LogoutButton />
-        </div>
-      </header>
+      <AppHeader active="import" />
 
       <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-8 sm:py-12">
         <div className="mb-8">

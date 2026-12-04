@@ -1,11 +1,9 @@
 import { asc } from "drizzle-orm";
-import Link from "next/link";
 import { connection } from "next/server";
-import { APP_NAME, APP_TAGLINE } from "@/lib/constants";
+import { AppHeader } from "@/components/app-header";
 import { getDb } from "@/lib/db";
 import { members, wallets } from "@/lib/db/schema";
 import { getAppSettings } from "@/lib/db/settings";
-import { LogoutButton } from "../logout-button";
 import { MembersClient, type MemberView, type WalletView } from "./members-client";
 
 export const instant = false;
@@ -46,23 +44,7 @@ export default async function MembersPage() {
 
   return (
     <main className="flex flex-1 flex-col">
-      <header className="border-b border-zinc-200 bg-white">
-        <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-4 px-5 py-4">
-          <div>
-            <p className="text-lg font-semibold tracking-tight text-zinc-950">{APP_NAME}</p>
-            <p className="text-xs text-zinc-500">{APP_TAGLINE}</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <Link
-              href="/import"
-              className="text-sm font-medium text-zinc-500 transition hover:text-zinc-900"
-            >
-              Impor
-            </Link>
-            <LogoutButton />
-          </div>
-        </div>
-      </header>
+      <AppHeader active="members" />
 
       <div className="mx-auto w-full max-w-4xl flex-1 px-5 py-8 sm:py-12">
         <div className="mb-8">

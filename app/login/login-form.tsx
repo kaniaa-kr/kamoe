@@ -12,7 +12,7 @@ type LoginResponse = {
 export function LoginFormWithParams() {
   const searchParams = useSearchParams();
   const next = searchParams.get("next");
-  const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/import";
+  const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
   return <LoginForm nextPath={safeNext} />;
 }
 
