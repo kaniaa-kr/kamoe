@@ -1,0 +1,1 @@
+CREATE DATABASE kamoe_dev;

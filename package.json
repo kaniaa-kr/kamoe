@@ -6,7 +6,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "bun test --concurrency 1",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun run lib/db/migrate.ts",
+    "db:seed": "bun run lib/db/seed.ts",
+    "auth:hash": "bun run scripts/hash-pin.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -22,12 +29,14 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/bcryptjs": "^2.4.6",
+    "@types/bun": "^1.4.5",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
+    "prettier": "^3.10.2",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   },

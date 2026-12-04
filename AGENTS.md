@@ -4,12 +4,12 @@
 
 ## Identitas Produk
 
-- **Nama Kerja:** `Kamoe` (kapital `K`, sisanya huruf kecil).
-- **Tagline Wajib:** `Kamoe — Kas Moeni PARTISI 2026`.
-- **Konstanta Global:** Definisikan `export const APP_NAME = 'Kamoe'` di `lib/constants.ts`.
-- **Aturan UI Copy:** `Kamoe` adalah nama aplikasi dan **tidak pernah** dipakai sebagai kata ganti orang kedua ("kamu").
-  - **Contoh Benar:** `"Dashboard Kamoe"`, `"Saldo Kamoe"`, `"Ekspor LPJ Kamoe"`.
-  - **Contoh Salah:** `"Kamoe belum opname"`.
+- **Nama Kerja:** `kamoe` (seluruhnya huruf kecil).
+- **Tagline Wajib:** `kamoe — Kas Moeni PARTISI 2026`.
+- **Konstanta Global:** Definisikan `export const APP_NAME = 'kamoe'` di `lib/constants.ts`.
+- **Aturan UI Copy:** `kamoe` adalah nama aplikasi dan **tidak pernah** dipakai sebagai kata ganti orang kedua ("kamu").
+  - **Contoh Benar:** `"Dashboard kamoe"`, `"Saldo kamoe"`, `"Ekspor LPJ kamoe"`.
+  - **Contoh Salah:** `"kamoe belum opname"`.
 
 ## Tech Stack
 
@@ -37,13 +37,14 @@
 4. **Validasi & Kalkulasi Server-Side:** Seluruh perhitungan `subtotal`, `total_amount`, `Sisa Pagu`, dan saldo dompet (`wallets`) wajib dihitung di sisi server; nilai kalkulasi dari _client_ tidak pernah dipercaya.
 5. **Transaksi Database Atomik:** Seluruh operasi multi-tabel (impor Excel, opname kas, pelunasan HTM, _toggle_ iuran rapat, pembuatan transaksi multi-item) wajib dibungkus dalam satu transaksi database penuh; kegagalan di tengah proses wajib memicu _rollback_ menyeluruh.
 6. **Penomoran Kuitansi Deterministik & Immutable:** Pembangkitan `receipt_code` otomatis wajib melakukan _retry_ maksimal **3 kali** jika terjadi bentrok _unique constraint_, lalu mengembalikan **HTTP `409`** jika seluruh percobaan gagal. Setelah tersimpan, `receipt_code` bersifat _immutable_ dan tidak pernah di-_renumber_ saat terjadi _soft-delete_.
-7. **Penolakan Ketat Duplikat `KUITANSI` saat Impor:** Kemunculan kode `KUITANSI` yang sama lebih dari sekali di mana pun pada _sheet_ (baik kontigu maupun non-kontigu) wajib menggagalkan seluruh proses impor (_rollback_) dengan **HTTP `422`** beserta daftar nomor baris duplikat. Dilarang melakukan _auto-merge_ untuk `KUITANSI` duplikat.
+7. **Grouping & Duplikat `KUITANSI` saat Impor:** Baris kontigu dengan `KUITANSI` valid yang sama serta `TANGGAL`, `BIDANG`, dan `type` (`KREDIT`) yang sama setelah _forward-fill_ digabung menjadi **1 header transaksi multi-item**. Baris dengan `KUITANSI` kosong/`'-'` tetap berdiri sebagai transaksi mandiri dengan `receipt_code = NULL`. Kode `KUITANSI` yang sama pada **grup berbeda** (non-kontigu, atau kontigu dengan tanggal/bidang/type berbeda) wajib menggagalkan seluruh impor (_rollback_) dengan **HTTP `422`** beserta daftar nomor baris duplikat; dilarang melakukan _auto-merge_ antar-grup.
 8. **Guard `PENDING_VERIFICATION`:** Saat menjalankan sinkronisasi ulang _cache_ `members` dari tabel `transactions`, apabila status anggota saat ini adalah `PENDING_VERIFICATION` dan `htm_paid_amount = 0`, status tersebut **tidak boleh** ditimpa menjadi `UNPAID`.
+9. **Impor HTM & Iuran Hanya Cache:** Impor _sheet_ `HTM` dan `Iuran` hanya mengisi kolom _cache_ pada `members` (`htm_status`, `htm_paid_amount`, `htm_paid_at`, `rabes_*_paid`, `ratek_paid`). Impor **tidak** membuat transaksi `DEBET` baru; transaksi `DEBET` HTM/iuran hanya dibuat oleh aksi pelunasan atau _toggle_ di aplikasi setelah impor.
 
 ## Verification Rule & Gerbang Fase
 
 - **Test-First Workflow:** Tulis berkas pengujian `tests/at-XX.test.ts` sebelum menulis kode implementasi. Pastikan pengujian gagal terlebih dahulu (_red_), lalu tulis kode implementasi hingga seluruh pengujian lulus (_green_).
-- **Integritas Fixture Asli:** File `docs/PEMBUKUAN PARTISI 2026 .xlsx` **tidak boleh dimodifikasi** dalam kondisi apa pun. Pengujian **AT-01**, **AT-02**, dan **AT-10** wajib membaca langsung file asli tersebut; dilarang menggunakan _fixture_ sintetis untuk ketiga skenario uji tersebut.
+- **Integritas Fixture Asli:** File `docs/PEMBUKUAN PARTISI 2026 .xlsx` **tidak boleh dimodifikasi** dalam kondisi apa pun. Pengujian **AT-01**, **AT-02**, dan **AT-10** wajib membaca langsung file asli tersebut; dilarang menggunakan _fixture_ sintetis untuk ketiga skenario uji tersebut. Khusus **AT-10**, modifikasi duplikat `KUITANSI` dilakukan pada **salinan sementara** (misalnya di `/tmp`), bukan pada file asli, dan hash file asli wajib diverifikasi tidak berubah.
 - **Gerbang Fase (Phase Gates):** Dilarang menandai sebuah fase selesai sebelum `bun test` lulus 100% untuk seluruh _Acceptance Test_ (AT) pada fase tersebut:
   - **Fase 1 (Database, Auth & Excel Importer):** Wajib lulus **AT-01, AT-02, AT-10**.
   - **Fase 2 (Manajemen HTM & Iuran):** Wajib lulus **AT-05, AT-06, AT-07, AT-11**.
@@ -52,7 +53,7 @@
 
 ## Aturan Tambahan
 
-- **Environment Variables:** Seluruh variabel konfigurasi wajib didaftarkan di `.env.example` (`DATABASE_URL`, `PIN_HASH`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION`, `S3_ENDPOINT`). Dilarang keras melakukan _commit_ file `.env`.
+- **Environment Variables:** Seluruh variabel konfigurasi wajib didaftarkan di `.env.example` (`DATABASE_URL`, `TEST_DATABASE_URL`, `PIN_HASH`, `SESSION_SECRET`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION`, `S3_ENDPOINT`). Dilarang keras melakukan _commit_ file `.env`.
 - **Migrasi Database:** Seluruh file migrasi Drizzle wajib di-_commit_ ke repositori. Dilarang mengubah file migrasi yang sudah di-_commit_; setiap perubahan baru harus dibuat sebagai file migrasi baru.
 - **Aturan Commit Git:** Buat tepat satu _commit_ untuk setiap AT yang telah lulus seluruh pemeriksaan, dengan pesan _commit_ yang merujuk secara eksplisit pada ID AT terkait (contoh: `feat(import): AT-01 excel importer`).
 - **Struktur Folder Wajib:**

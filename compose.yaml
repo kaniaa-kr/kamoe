@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: kamoe-test-db
+    environment:
+      POSTGRES_USER: kamoe
+      POSTGRES_PASSWORD: kamoe
+      POSTGRES_DB: kamoe_test
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - kamoe-postgres-data:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kamoe -d kamoe_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  kamoe-postgres-data:
