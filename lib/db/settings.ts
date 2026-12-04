@@ -1,4 +1,4 @@
-import type { Db } from "./index";
+import type { DbExecutor } from "./executor";
 import { appSettings } from "./schema";
 
 export type AppSettings = {
@@ -9,7 +9,7 @@ export type AppSettings = {
 
 const REQUIRED_KEYS = ["htm_amount", "iuran_amount", "active_phase_code"] as const;
 
-export async function getAppSettings(db: Db): Promise<AppSettings> {
+export async function getAppSettings(db: DbExecutor): Promise<AppSettings> {
   const rows = await db.select().from(appSettings);
   const values = new Map(rows.map((row) => [row.key, row.value]));
 
