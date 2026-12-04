@@ -14,6 +14,7 @@ export type UploadReceiptFilesInput = {
   transactionId: string;
   activePhaseCode: string;
   type?: "DEBET" | "KREDIT" | "ADJUSTMENT";
+  receiptCode?: string | null;
 };
 
 export async function uploadReceiptFiles(input: UploadReceiptFilesInput): Promise<string[]> {
@@ -42,6 +43,7 @@ export async function uploadReceiptFiles(input: UploadReceiptFilesInput): Promis
       activePhaseCode: input.activePhaseCode,
       type,
       transactionId: input.transactionId,
+      receiptCode: input.receiptCode ?? null,
       timestamp,
       index,
       extension,

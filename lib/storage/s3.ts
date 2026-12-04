@@ -1,4 +1,5 @@
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { sanitizeFileName } from "../export/sanitize";
 
 export class StorageError extends Error {
   constructor(
@@ -77,6 +78,7 @@ export type ReceiptObjectKeyInput = {
   activePhaseCode: string;
   type: "DEBET" | "KREDIT" | "ADJUSTMENT";
   transactionId: string;
+  receiptCode?: string | null;
   timestamp?: number;
   index?: number;
   extension?: string;
@@ -86,6 +88,12 @@ export function buildReceiptObjectKey(input: ReceiptObjectKeyInput): string {
   const timestamp = input.timestamp ?? Date.now();
   const index = input.index ?? 0;
   const extension = (input.extension ?? "jpg").replace(/^\./, "");
+
+  if (input.type === "KREDIT" && input.receiptCode) {
+    const sanitized = sanitizeFileName(input.receiptCode);
+    return `receipts/phase-${input.activePhaseCode}/KREDIT/${sanitized}_${timestamp}_${index}.${extension}`;
+  }
+
   return `receipts/phase-${input.activePhaseCode}/${input.type}/${input.transactionId}_${timestamp}_${index}.${extension}`;
 }
 
