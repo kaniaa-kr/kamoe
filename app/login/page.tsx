@@ -9,7 +9,10 @@ export const metadata = {
 
 export default function LoginPage() {
   return (
-    <main className="flex flex-1 items-center justify-center px-5 py-12">
+    <main
+      className="flex min-h-screen flex-1 items-center justify-center bg-[#F7F5F0] px-5 py-12 text-zinc-900"
+      style={{ colorScheme: "light" }}
+    >
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <Link
@@ -32,7 +35,9 @@ export default function LoginPage() {
         </Suspense>
 
         <p className="mt-8 text-center text-xs leading-5 text-zinc-400">
-          Sesi berlaku 7 hari. Setelah 5 percobaan gagal, akses ditahan sementara selama 15 menit.
+          {process.env.NODE_ENV === "development"
+            ? "Mode pengembangan: pembatasan percobaan PIN dinonaktifkan."
+            : "Sesi berlaku 7 hari. Setelah 5 percobaan gagal, akses ditahan sementara selama 15 menit."}
         </p>
       </div>
     </main>

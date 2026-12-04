@@ -21,10 +21,11 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const isPinComplete = /^\d{6}$/.test(pin);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || !isPinComplete) return;
 
     setError(null);
     setSubmitting(true);
@@ -85,7 +86,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
 
       <button
         type="submit"
-        disabled={submitting || pin.length !== 6}
+        disabled={submitting || !isPinComplete}
         className="mt-5 w-full rounded-xl bg-zinc-950 px-4 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
       >
         {submitting ? "Memeriksa…" : "Masuk"}

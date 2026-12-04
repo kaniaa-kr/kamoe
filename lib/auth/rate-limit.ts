@@ -16,7 +16,19 @@ export type RateLimitStatus = {
   retryAfterSeconds: number;
 };
 
+/**
+ * Rate limit disimpan in-memory pada `globalThis.__kamoeRateLimitStore`
+ * (bukan DB, cookie, atau localStorage). Di mode development pembatasan
+ * dinonaktifkan agar percobaan login manual tidak terkunci 15 menit;
+ * gunakan `resetRateLimit(ip)` atau `clearAllRateLimits()` untuk menghapus state.
+ */
+export function isRateLimitDisabled(): boolean {
+  return process.env.NODE_ENV === "development";
+}
+
 export function checkRateLimit(ip: string, now = Date.now()): RateLimitStatus {
+  if (isRateLimitDisabled()) return { allowed: true, retryAfterSeconds: 0 };
+
   const entry = store.get(ip);
   if (!entry) return { allowed: true, retryAfterSeconds: 0 };
 
@@ -36,6 +48,8 @@ export function checkRateLimit(ip: string, now = Date.now()): RateLimitStatus {
 }
 
 export function recordFailure(ip: string, now = Date.now()): void {
+  if (isRateLimitDisabled()) return;
+
   const entry = store.get(ip);
   if (!entry || now >= entry.resetAt) {
     store.set(ip, { failures: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
