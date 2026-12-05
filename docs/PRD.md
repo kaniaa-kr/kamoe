@@ -1,4 +1,6 @@
-# Product Requirements Document (PRD) — v6.1 (Sealed — Final)
+# Product Requirements Document (PRD) — v6.2 (Sealed — Final)
+
+> **Revisi v6.2 (5 Desember 2026):** Spesifikasi dashboard dan grafik statistik (Bagian 4.9), palet chart, dan klarifikasi filter fase untuk grafik. Tidak ada perubahan skema, rumus saldo, atau Acceptance Test.
 
 > **Revisi v6.1 (5 Desember 2026):** Pemecahan 3 kantong (`Muni (Tunai)`, `Muni (DANA)`, `Riri`), penambahan kolom `wallets.is_active`, penambahan tabel `wallet_transfers` untuk fitur Pindah Saldo / Top Up, perluasan aturan konflik impor ulang `409` ke transaksi `MANUAL` tertaut `member_id` (beserta audit `IMPORT_BATCH` / `CONFLICT`), penambahan AT-12 s.d. AT-16, serta rencana grafik dashboard (Tahap 3).
 > **Revisi rev1 (4 Desember 2026):** Nama kerja menjadi `Kamoe`; angka impor file kanonik dikoreksi menjadi **2 transaksi `DEBET`** dan **13 baris item `KREDIT` dalam 11 header**; aturan duplikat `KUITANSI` ditetapkan berbasis grup nota.
@@ -203,6 +205,25 @@ Membangun aplikasi web _mobile-first_ yang menggantikan pencatatan manual Excel 
     - Folder `01_Nota_Pengeluaran/` (transaksi `KREDIT`): `{sanitized_receipt_code}_{YYYY-MM-DD}_{urutan}.jpg` (jika `receipt_code` null, gunakan `KREDIT_{short_id}_{YYYY-MM-DD}_{urutan}.jpg`).
     - Folder `02_Bukti_Pemasukan/` (transaksi `DEBET`): `DEBET_{sanitized_description}_{YYYY-MM-DD}_{urutan}.jpg`.
 
+### 4.9. Dashboard & Grafik Statistik (v6.2)
+
+- **Sumber data dan filter:** Semua grafik memakai filter yang sama dengan Kas Riil (Bagian 4.1): hanya `transactions` dengan `is_deleted = FALSE`. Tabel `transactions` tidak memiliki kolom fase, sehingga filter `active_phase_code` tidak diterapkan pada grafik. `active_phase_code` tetap berlaku untuk pagu (`budget_items`).
+- **Yang masuk grafik:** Hanya transaksi `DEBET` (pemasukan) dan `KREDIT` (pengeluaran). Transaksi `ADJUSTMENT` tidak masuk batang maupun donut, dan ditampilkan sebagai total terpisah. Baris `wallet_transfers` tidak pernah masuk grafik.
+- **Mode "Per hari":** Sumbu X adalah `transaction_date`. Rentangnya kontinu dari tanggal `DEBET`/`KREDIT` paling awal sampai paling akhir. Tanggal tanpa transaksi bernilai nol. Jika rentang lebih dari 366 hari, grafik menampilkan 366 hari terakhir dan menandai `dailyRangeTruncated = true`. Total tetap dihitung dari seluruh data.
+- **Mode "Per tahap acara":** Sumbu X adalah `event_day` dalam urutan tetap `Pra-Acara`, `Hari 1`, `Hari 2`, `Hari 3`, `Pasca-Acara`. Tahap tanpa transaksi bernilai nol.
+- **Batang arus kas:** Pemasukan ke atas dengan warna `--chart-1` (`#164E3B`), pengeluaran ke bawah dengan warna `--chart-4` (`#8FCFAE`). Arah batang dan legenda wajib ditampilkan, tidak hanya mengandalkan warna.
+- **Donut Pengeluaran:** Dikelompokkan per `transactions.division` untuk transaksi `KREDIT`. Lima bidang teratas ditampilkan. Sisanya digabung menjadi "Bidang lain" dengan warna `--chart-muted`. Irisan bernilai nol tidak ditampilkan.
+- **Donut Pemasukan:** Transaksi `DEBET` dikelompokkan sebagai berikut:
+  - `HTM panitia`: `payment_type = 'HTM'` dan `members.role = 'panitia'`.
+  - `HTM peserta`: `payment_type = 'HTM'` dan `members.role = 'peserta'`.
+  - `Iuran rapat`: `payment_type` bernilai `'RABES_1'`, `'RABES_2'`, atau `'RATEK'`.
+  - `Lainnya`: `payment_type = 'LAINNYA'`, dan juga `DEBET` `HTM` tanpa anggota.
+- **Palet chart:** `--chart-1` `#164E3B`, `--chart-2` `#2F7D5C`, `--chart-3` `#5BA583`, `--chart-4` `#8FCFAE`, `--chart-5` `#C5E6D3`, `--chart-muted` `#D9D4C7`. Warna diambil dari variabel CSS dan tidak ditulis langsung di komponen.
+- **Total dan legenda:** Total di tengah donut memakai `font-mono`. Legenda menampilkan nama, persen, dan nominal, diurutkan dari yang terbesar. Jumlah seluruh irisan donut pengeluaran sama dengan `total pengeluaran`, dan jumlah irisan donut pemasukan sama dengan `total pemasukan`.
+- **Catatan penyesuaian:** Jika ada transaksi `ADJUSTMENT` aktif, tampilkan di bawah grafik: "Penyesuaian cek kas sebesar Rp … tidak ikut dihitung di grafik." Nilainya adalah jumlah bersih.
+- **Identitas kas yang diuji:** `SUM(initial_balance) + SUM(DEBET) − SUM(KREDIT) + SUM(ADJUSTMENT) = Kas Riil Saat Ini`. Pemindahan saldo antar-kantong tidak mengubah sisi mana pun dari persamaan ini.
+- **Perhitungan:** Dilakukan di server melalui `getDashboardCharts(db)` di `lib/dashboard/charts.ts`, memakai `GROUP BY`. Tidak ada endpoint API baru.
+- **Aksesibilitas:** Setiap grafik memiliki `aria-label` dan ringkasan teks, misalnya "Pengeluaran terbesar: Konsumsi, Rp 1.200.000". Animasi dijalankan sekali saat dimuat dan dinonaktifkan jika `prefers-reduced-motion`.
 ---
 
 ## 5. Skema Database Final (Normalized & Auditable)
@@ -360,6 +381,12 @@ Pembagian Acceptance Test ke dalam gerbang fase (Fase 1/2/3) didefinisikan di `A
 
 ## 7. Perubahan dari v5.0 & v6.0 (Changelog)
 
+### Perubahan pada v6.2 (dari v6.1)
+
+1. **Bagian 4.9 (Dashboard & Grafik Statistik):** Spesifikasi mode "Per hari" dan "Per tahap acara", donut pengeluaran dan pemasukan, catatan penyesuaian, dan palet chart.
+2. **Klarifikasi filter fase:** Grafik memakai filter Kas Riil. `active_phase_code` tidak diterapkan karena `transactions` tidak memiliki kolom fase.
+3. **Tidak ada perubahan** pada skema, rumus saldo, status kesehatan, Sisa Pagu, atau Acceptance Test AT-01 s.d. AT-16.
+4. 
 ### Perubahan pada v6.1 (dari v6.0)
 
 1. **3 Kantong Dompet & Status Aktif:** Dompet dipecah menjadi 3 kantong pada `wallets` (`Muni (Tunai)` channel `'Cash'`, `Muni (DANA)` channel `'DANA'` mulai dari `0`, dan `Riri` channel `'Cash'` dikunci) serta penambahan kolom `wallets.is_active BOOLEAN NOT NULL DEFAULT TRUE`.
