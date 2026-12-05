@@ -73,7 +73,7 @@ export function Dialog({
         className,
       )}
     >
-      <div className="flex max-h-[inherit] flex-col">
+      <div className="flex h-full min-h-0 flex-col">
         <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
             <h2 className="text-lg font-semibold tracking-tight text-ink">{title}</h2>
