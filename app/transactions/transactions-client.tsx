@@ -717,6 +717,10 @@ export function TransactionsClient({
                 {files.length > 0 ? (
                   <span className="block text-sm text-muted">{files.length} berkas dipilih.</span>
                 ) : null}
+                <p className="text-sm leading-5 text-muted">
+                  Foto yang diunggah otomatis dikelompokkan dan dinamai sesuai nomor nota saat
+                  Export ZIP Bukti.
+                </p>
               </Field>
             </div>
           </details>
