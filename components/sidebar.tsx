@@ -12,7 +12,7 @@ export function Sidebar({ active }: { active: NavKey }) {
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface lg:flex">
       <div className="px-5 py-5">
         <div className="flex items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-control bg-primary text-accent">
+          <span className="grid size-10 shrink-0 place-items-center rounded-control bg-primary text-white">
             <Wallet className="size-5" aria-hidden />
           </span>
           <p className="text-lg font-semibold leading-tight tracking-tight text-ink">{APP_NAME}</p>

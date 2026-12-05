@@ -543,7 +543,9 @@ export function TransactionsClient({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm text-muted">Total</p>
-              <p className="text-2xl font-semibold tabular-nums text-ink">{formatRupiah(total)}</p>
+              <p className="font-mono text-2xl font-semibold tabular-nums text-ink">
+                {formatRupiah(total)}
+              </p>
             </div>
             <div className="flex gap-2">
               <Button variant="secondary" onClick={closeForm} disabled={pending}>
@@ -730,7 +732,7 @@ export function TransactionsClient({
                       onClick={() => removeItem(item.key)}
                       disabled={items.length === 1}
                       aria-label={`Hapus item ${index + 1}`}
-                      className="grid size-9 place-items-center rounded-control text-muted transition-colors hover:bg-surface hover:text-danger disabled:opacity-40"
+                      className="grid size-11 place-items-center rounded-control text-muted transition-colors hover:bg-surface hover:text-danger disabled:opacity-40"
                     >
                       <Trash2 className="size-4" aria-hidden />
                     </button>
@@ -780,7 +782,7 @@ export function TransactionsClient({
                             })
                           }
                           required
-                          className="pl-9 text-right font-semibold tabular-nums"
+                          className="pl-9 text-right font-mono font-semibold tabular-nums"
                         />
                       </div>
                     </Field>
@@ -806,7 +808,7 @@ export function TransactionsClient({
 
                   <p className="mt-2 text-right text-sm text-muted">
                     Subtotal{" "}
-                    <span className="font-semibold tabular-nums text-ink">
+                    <span className="font-mono font-semibold tabular-nums text-ink">
                       {formatRupiah(
                         Number.isFinite(toNumber(item.qty)) &&
                           Number.isFinite(toNumber(item.unitPrice))
@@ -860,7 +862,9 @@ function ReceiptCode({ transaction }: { transaction: TransactionView }) {
     return <StatusBadge tone="neutral">Belum ada nomor nota</StatusBadge>;
   }
   return (
-    <span className="text-sm font-medium tabular-nums text-ink">{transaction.receiptCode}</span>
+    <span className="font-mono text-sm font-medium tabular-nums text-ink">
+      {transaction.receiptCode}
+    </span>
   );
 }
 

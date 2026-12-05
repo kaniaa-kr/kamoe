@@ -370,7 +370,7 @@ export function MembersClient({
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm text-muted">
         <span>{visibleMembers.length} anggota ditampilkan</span>
-        <span className="tabular-nums">
+        <span className="font-mono tabular-nums">
           Iuran per rapat {formatRupiah(iuranAmount)} · HTM {formatRupiah(htmAmount)}
         </span>
       </div>
@@ -496,7 +496,7 @@ function MemberRow({
         <div>
           <div className="flex items-center justify-between gap-2 text-sm lg:flex-col lg:items-start lg:gap-0">
             <span className="text-muted">HTM</span>
-            <span className="whitespace-nowrap font-medium tabular-nums text-ink">
+            <span className="whitespace-nowrap font-mono font-medium tabular-nums text-ink">
               {formatRupiah(member.htmPaidAmount)} / {formatRupiah(htmAmount)}
             </span>
           </div>
@@ -504,7 +504,9 @@ function MemberRow({
             <Progress value={percentage} label={`Pembayaran HTM ${member.name}`} />
           </div>
           {remaining > 0 ? (
-            <p className="mt-1 text-sm text-muted">Kurang {formatRupiah(remaining)}</p>
+            <p className="mt-1 font-mono text-sm tabular-nums text-muted">
+              Kurang {formatRupiah(remaining)}
+            </p>
           ) : null}
         </div>
 
@@ -678,7 +680,7 @@ function HtmPaymentDialog({
       <form id="htm-payment-form" onSubmit={handleSubmit} className="space-y-4">
         <div className="rounded-control bg-canvas px-3 py-2.5">
           <p className="font-medium text-ink">{member.name}</p>
-          <p className="text-sm text-muted tabular-nums">
+          <p className="font-mono text-sm text-muted tabular-nums">
             {action === "CONFIRM"
               ? `Pemasukan HTM ${formatRupiah(htmAmount)} akan dicatat.`
               : `Sisa HTM ${formatRupiah(remaining)}.`}
@@ -712,7 +714,7 @@ function HtmPaymentDialog({
                   value={formatDigits(amount)}
                   readOnly={paymentMode === "PAID"}
                   onChange={(event) => setAmount(event.target.value.replace(/\D/g, ""))}
-                  className="pl-9 text-right font-semibold tabular-nums read-only:text-muted"
+                  className="pl-9 text-right font-mono font-semibold tabular-nums read-only:text-muted"
                 />
               </div>
             </Field>

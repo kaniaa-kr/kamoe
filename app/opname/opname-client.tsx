@@ -80,7 +80,7 @@ function RupiahInput({
           value={formatDigits(value)}
           onChange={(event) => onChange(event.target.value.replace(/\D/g, ""))}
           placeholder="0"
-          className="pl-9 text-right font-semibold tabular-nums"
+          className="pl-9 text-right font-mono font-semibold tabular-nums"
         />
       </div>
     </Field>
@@ -214,7 +214,7 @@ export function OpnameClient({ wallets }: { wallets: WalletBalance[] }) {
                 </div>
                 <div className="text-right">
                   <p className="text-sm text-muted">Saldo menurut aplikasi</p>
-                  <p className="font-semibold tabular-nums text-ink">
+                  <p className="font-mono font-semibold tabular-nums text-ink">
                     {formatRupiah(wallet.balance)}
                   </p>
                 </div>
@@ -238,7 +238,7 @@ export function OpnameClient({ wallets }: { wallets: WalletBalance[] }) {
               <div className="mt-4 flex items-center justify-between gap-3 rounded-control bg-canvas px-3 py-3">
                 <div className="min-w-0">
                   <p className="text-sm text-muted">Total uang yang ada</p>
-                  <p className="text-xl font-semibold tabular-nums text-ink">
+                  <p className="font-mono text-xl font-semibold tabular-nums text-ink">
                     {touched ? formatRupiah(actual) : "Belum diisi"}
                   </p>
                 </div>
@@ -313,11 +313,11 @@ export function OpnameClient({ wallets }: { wallets: WalletBalance[] }) {
               </div>
               <div className="mt-1 flex items-center justify-between gap-2 text-sm text-muted">
                 <span>Saldo menurut aplikasi</span>
-                <span className="tabular-nums">{formatRupiah(row.wallet.balance)}</span>
+                <span className="font-mono tabular-nums">{formatRupiah(row.wallet.balance)}</span>
               </div>
               <div className="flex items-center justify-between gap-2 text-sm text-muted">
                 <span>Total uang yang ada</span>
-                <span className="tabular-nums">{formatRupiah(row.actual)}</span>
+                <span className="font-mono tabular-nums">{formatRupiah(row.actual)}</span>
               </div>
             </div>
           ))}

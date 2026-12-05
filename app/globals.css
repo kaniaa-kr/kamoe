@@ -2,14 +2,14 @@
 
 :root {
   color-scheme: light;
-  --bg: #f1f6f0; /* latar halaman, hijau sangat pucat */
-  --surface: #ffffff; /* kartu */
-  --border: #e1e9e2;
-  --text: #0f1f17;
-  --text-muted: #5f7066; /* kontras minimal 4.5:1 di atas --surface */
-  --primary: #14452f; /* hijau tua: kartu hero, tombol utama, menu aktif */
-  --primary-soft: #ddefd9; /* latar menu aktif, chip terpilih */
-  --accent: #a7e26b; /* lime: bar progres, highlight kecil di kartu hero */
+  --bg: #f7f5f0;
+  --surface: #ffffff;
+  --border: #e4e0d8;
+  --accent: #164e3b;
+  --accent-soft: #e4f0ea;
+  --accent-glow: #34d399;
+  --text: #18181b;
+  --text-muted: #57534e;
   --success: #15803d;
   --success-soft: #dcfce7;
   --warning: #b45309;
@@ -24,9 +24,11 @@
   --color-line: var(--border);
   --color-ink: var(--text);
   --color-muted: var(--text-muted);
-  --color-primary: var(--primary);
-  --color-primary-soft: var(--primary-soft);
   --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-glow: var(--accent-glow);
+  --color-primary: var(--accent);
+  --color-primary-soft: var(--accent-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -34,12 +36,16 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius-card: 1.25rem;
   --radius-control: 0.75rem;
 }
 
 @layer base {
   html {
+    color-scheme: light;
+    background: var(--bg);
+    color: var(--text);
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
   }
@@ -53,17 +59,17 @@
   }
 
   ::selection {
-    background: var(--primary-soft);
-    color: var(--primary);
+    background: var(--accent-soft);
+    color: var(--accent);
   }
 
   :focus-visible {
-    outline: 2px solid var(--primary);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 
   dialog::backdrop {
-    background: rgb(15 31 23 / 0.45);
+    background: rgb(24 24 27 / 0.45);
   }
 
   input,

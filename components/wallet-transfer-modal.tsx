@@ -131,7 +131,7 @@ export function WalletTransferModal({
         onClick={openModal}
         disabled={activeWallets.length < 2}
         className={cn(
-          "inline-flex h-10 items-center justify-center gap-2 rounded-control px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+          "inline-flex h-11 items-center justify-center gap-2 rounded-control px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
           variant === "hero"
             ? "border border-white/25 bg-white/10 text-white hover:bg-white/20"
             : "border border-line bg-surface text-ink hover:bg-canvas",
@@ -210,7 +210,7 @@ export function WalletTransferModal({
                   onChange={(event) => setAmount(event.target.value.replace(/\D/g, ""))}
                   placeholder="0"
                   required
-                  className="pl-9 text-right font-semibold tabular-nums"
+                  className="pl-9 text-right font-mono font-semibold tabular-nums"
                 />
               </div>
             </Field>
@@ -315,7 +315,7 @@ export function WalletTransferList({
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <span className="font-semibold tabular-nums text-ink">
+                <span className="font-mono font-semibold tabular-nums text-ink">
                   {formatRupiah(transfer.amount)}
                 </span>
                 <Button

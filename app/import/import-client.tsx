@@ -352,7 +352,7 @@ export function ImportClient({ initialStatus }: { initialStatus: ImportStatus })
                     inputMode="numeric"
                     value={formatDigits(muni)}
                     onChange={(event) => setMuni(event.target.value.replace(/\D/g, ""))}
-                    className="pl-9 text-right font-semibold tabular-nums"
+                    className="pl-9 text-right font-mono font-semibold tabular-nums"
                   />
                 </div>
               </Field>
@@ -367,7 +367,7 @@ export function ImportClient({ initialStatus }: { initialStatus: ImportStatus })
                     inputMode="numeric"
                     value={formatDigits(muniDana)}
                     onChange={(event) => setMuniDana(event.target.value.replace(/\D/g, ""))}
-                    className="pl-9 text-right font-semibold tabular-nums"
+                    className="pl-9 text-right font-mono font-semibold tabular-nums"
                   />
                 </div>
               </Field>
@@ -382,7 +382,7 @@ export function ImportClient({ initialStatus }: { initialStatus: ImportStatus })
                     inputMode="numeric"
                     value={formatDigits(riri)}
                     onChange={(event) => setRiri(event.target.value.replace(/\D/g, ""))}
-                    className="pl-9 text-right font-semibold tabular-nums"
+                    className="pl-9 text-right font-mono font-semibold tabular-nums"
                   />
                 </div>
               </Field>
@@ -390,7 +390,7 @@ export function ImportClient({ initialStatus }: { initialStatus: ImportStatus })
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-control bg-canvas px-4 py-3 text-sm">
               <span className="text-muted">Total dibagi</span>
-              <span className="font-semibold tabular-nums text-ink">
+              <span className="font-mono font-semibold tabular-nums text-ink">
                 {formatRupiah(allocation.total)}
               </span>
             </div>
@@ -464,26 +464,26 @@ function DatabaseStatusPanel({ status }: { status: ImportStatus }) {
 
       <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="rounded-control bg-canvas px-3 py-2">
-          <dt className="text-xs text-muted">Panitia</dt>
-          <dd className="mt-0.5 tabular-nums font-semibold text-ink">
+          <dt className="text-sm text-muted">Panitia</dt>
+          <dd className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
             {status.memberCounts.panitia}
           </dd>
         </div>
         <div className="rounded-control bg-canvas px-3 py-2">
-          <dt className="text-xs text-muted">Peserta</dt>
-          <dd className="mt-0.5 tabular-nums font-semibold text-ink">
+          <dt className="text-sm text-muted">Peserta</dt>
+          <dd className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
             {status.memberCounts.peserta}
           </dd>
         </div>
         <div className="rounded-control bg-canvas px-3 py-2">
-          <dt className="text-xs text-muted">Transaksi aktif</dt>
-          <dd className="mt-0.5 tabular-nums font-semibold text-ink">
+          <dt className="text-sm text-muted">Transaksi aktif</dt>
+          <dd className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
             {status.transactionCount.active}
           </dd>
         </div>
         <div className="rounded-control bg-canvas px-3 py-2">
-          <dt className="text-xs text-muted">Transaksi terhapus</dt>
-          <dd className="mt-0.5 tabular-nums font-semibold text-ink">
+          <dt className="text-sm text-muted">Transaksi terhapus</dt>
+          <dd className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
             {status.transactionCount.deleted}
           </dd>
         </div>
@@ -503,7 +503,7 @@ function Metric({ label, value }: { label: string; value: string }) {
         <p className="text-sm text-muted">{label}</p>
         <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden />
       </div>
-      <p className="mt-1 text-base font-semibold tabular-nums text-ink">{value}</p>
+      <p className="mt-1 font-mono text-base font-semibold tabular-nums text-ink">{value}</p>
     </div>
   );
 }
@@ -524,7 +524,7 @@ function Row({
       </span>
       <span
         className={cn(
-          "tabular-nums",
+          "font-mono tabular-nums",
           emphasis ? "text-base font-semibold text-ink" : "text-sm text-ink",
         )}
       >
@@ -564,7 +564,7 @@ function ErrorPanel({ error }: { error: ApiError }) {
               </p>
               <ul className="mt-2 space-y-1">
                 {error.conflicts.map((conflict) => (
-                  <li key={conflict.id} className="tabular-nums">
+                  <li key={conflict.id} className="font-mono tabular-nums">
                     {conflict.tanggal} · {conflict.deskripsi} · {formatRupiah(conflict.jumlah)}
                   </li>
                 ))}

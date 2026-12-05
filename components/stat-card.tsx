@@ -27,7 +27,9 @@ export function StatCard({
         <p className="text-sm font-medium text-muted">{label}</p>
         {icon ? <span className="text-muted">{icon}</span> : null}
       </div>
-      <p className="mt-2 text-3xl font-semibold tracking-tight text-ink tabular-nums">{value}</p>
+      <p className="mt-2 font-mono text-3xl font-semibold tracking-tight text-ink tabular-nums">
+        {value}
+      </p>
       {hint ? <p className="mt-1.5 text-sm leading-5 text-muted">{hint}</p> : null}
     </section>
   );

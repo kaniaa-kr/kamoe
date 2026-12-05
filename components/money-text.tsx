@@ -16,7 +16,7 @@ export function MoneyText({
   return (
     <span
       className={cn(
-        "tabular-nums",
+        "font-mono tabular-nums",
         tone === "muted" && "text-muted",
         tone === "positive" && "text-success",
         tone === "negative" && "text-danger",

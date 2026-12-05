@@ -106,7 +106,7 @@ export default async function BerandaPage() {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm text-white/75">Uang kas sekarang</p>
-            <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">
+            <p className="mt-1 font-mono text-4xl font-semibold tracking-tight tabular-nums">
               {formatRupiah(data.kasRiil)}
             </p>
           </div>
@@ -123,7 +123,7 @@ export default async function BerandaPage() {
               <p className="truncate text-sm text-white/65">
                 Kas {wallet.holderName} ({walletChannelLabel(wallet.channel)})
               </p>
-              <p className="mt-0.5 text-base font-semibold tabular-nums">
+              <p className="mt-0.5 font-mono text-base font-semibold tabular-nums">
                 {formatRupiah(wallet.balance)}
               </p>
             </div>
@@ -136,7 +136,7 @@ export default async function BerandaPage() {
 
         <div
           aria-hidden
-          className="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full bg-accent/15 blur-2xl"
+          className="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full bg-accent-glow/20 blur-2xl"
         />
       </section>
 
@@ -192,8 +192,14 @@ export default async function BerandaPage() {
                       <div className="min-w-0">
                         <p className="font-semibold text-ink">{division.division}</p>
                         <p className="mt-0.5 text-sm text-muted">
-                          Terpakai {formatRupiah(division.totalRealisasi)} dari{" "}
-                          {formatRupiah(division.totalPagu)}
+                          Terpakai{" "}
+                          <span className="font-mono tabular-nums">
+                            {formatRupiah(division.totalRealisasi)}
+                          </span>{" "}
+                          dari{" "}
+                          <span className="font-mono tabular-nums">
+                            {formatRupiah(division.totalPagu)}
+                          </span>
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
@@ -232,20 +238,30 @@ export default async function BerandaPage() {
                             <div className="min-w-0">
                               <p className="truncate font-medium text-ink">{item.itemName}</p>
                               <p className="text-sm text-muted">
-                                {item.qty} {item.unit} × {formatRupiah(item.unitPrice)}
+                                <span className="font-mono tabular-nums">{item.qty}</span>{" "}
+                                {item.unit} ×{" "}
+                                <span className="font-mono tabular-nums">
+                                  {formatRupiah(item.unitPrice)}
+                                </span>
                               </p>
                             </div>
                             <p className="text-sm text-muted sm:text-right">
                               <span className="sm:hidden">Anggaran: </span>
-                              {formatRupiah(item.totalBudget)}
+                              <span className="font-mono tabular-nums">
+                                {formatRupiah(item.totalBudget)}
+                              </span>
                             </p>
                             <p className="text-sm text-muted sm:text-right">
                               <span className="sm:hidden">Terpakai: </span>
-                              {formatRupiah(item.realization)}
+                              <span className="font-mono tabular-nums">
+                                {formatRupiah(item.realization)}
+                              </span>
                             </p>
                             <p className="text-sm font-medium text-ink sm:text-right">
                               <span className="sm:hidden">Sisa: </span>
-                              {formatRupiah(item.remaining)}
+                              <span className="font-mono tabular-nums">
+                                {formatRupiah(item.remaining)}
+                              </span>
                             </p>
                           </li>
                         ))}
