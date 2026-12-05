@@ -16,6 +16,12 @@
   --warning-soft: #fef3c7;
   --danger: #b91c1c;
   --danger-soft: #fee2e2;
+  --chart-1: #164e3b;
+  --chart-2: #2f7d5c;
+  --chart-3: #5ba583;
+  --chart-4: #8fcfae;
+  --chart-5: #c5e6d3;
+  --chart-muted: #d9d4c7;
 }
 
 @theme inline {
@@ -35,10 +41,17 @@
   --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-muted: var(--chart-muted);
   --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius-card: 1.25rem;
   --radius-control: 0.75rem;
+  --chart-*
 }
 
 @layer base {
