@@ -119,6 +119,8 @@ export default async function BerandaPage() {
 
   const health = HEALTH[data.status];
   const divisions = data.divisions.filter((division) => division.items.length > 0);
+  const isEmpty =
+    recentTransactions.length === 0 && data.kasRiil === 0 && data.totalRealisasi === 0;
 
   return (
     <div>
@@ -146,12 +148,41 @@ export default async function BerandaPage() {
             <p className="mt-1 font-mono text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
               {formatRupiah(data.kasRiil)}
             </p>
-            <div className="mt-3">
-              <StatusBadge tone={health.tone} dot>
-                {health.label}
-              </StatusBadge>
-            </div>
-            <p className="mt-3 text-sm leading-6 text-white/80">{health.sentence(data)}</p>
+
+            {isEmpty ? (
+              <>
+                <div className="mt-3">
+                  <StatusBadge tone="neutral">Belum ada data</StatusBadge>
+                </div>
+                <p className="mt-3 text-sm leading-6 text-white/80">
+                  Impor data PARTISI atau catat transaksi pertama. Status kas akan muncul setelah
+                  ada data.
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Link
+                    href="/import"
+                    className="inline-flex h-11 items-center rounded-control bg-white px-4 text-sm font-semibold text-primary"
+                  >
+                    Impor data
+                  </Link>
+                  <Link
+                    href="/transactions?tambah=1"
+                    className="inline-flex h-11 items-center rounded-control border border-white/30 px-4 text-sm font-semibold text-white"
+                  >
+                    Tambah transaksi
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="mt-3">
+                  <StatusBadge tone={health.tone} dot>
+                    {health.label}
+                  </StatusBadge>
+                </div>
+                <p className="mt-3 text-sm leading-6 text-white/80">{health.sentence(data)}</p>
+              </>
+            )}
 
             <div className="mt-5 grid grid-cols-1 gap-3 border-t border-white/15 pt-4">
               {data.wallets.map((wallet) => (
