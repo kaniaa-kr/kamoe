@@ -86,6 +86,8 @@ export async function POST(request: Request): Promise<NextResponse> {
       form.get("initial_balance_muni"),
       "initial_balance_muni",
     );
+    const initialBalanceMuniDana =
+      parseAmount(form.get("initial_balance_muni_dana"), "initial_balance_muni_dana") ?? 0;
     const initialBalanceRiri = parseAmount(
       form.get("initial_balance_riri"),
       "initial_balance_riri",
@@ -103,6 +105,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       buffer,
       fileName: file.name,
       initialBalanceMuni,
+      initialBalanceMuniDana,
       initialBalanceRiri,
     });
     return NextResponse.json({ ok: true, summary });

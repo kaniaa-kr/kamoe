@@ -74,6 +74,7 @@ export type ImportSummary = {
   };
   wallets: {
     muniInitialBalance: number;
+    muniDanaInitialBalance: number;
     ririInitialBalance: number;
     totalInitialBalance: number;
   };

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "../db";
+import type { DbExecutor } from "../db/executor";
 import { getAppSettings } from "../db/settings";
 import {
   auditLogs,
@@ -13,8 +14,8 @@ import {
 import {
   IMPORT_SOURCE,
   MANUAL_SOURCE,
+  MUNI_CASH_WALLET_ID,
   SYSTEM_IMPORTER_ACTOR,
-  WALLET_HOLDERS,
   type Division,
 } from "../constants";
 import { ImportError } from "./errors";
@@ -26,6 +27,7 @@ export type RunImportInput = {
   buffer: Buffer;
   fileName: string;
   initialBalanceMuni: number;
+  initialBalanceMuniDana: number;
   initialBalanceRiri: number;
 };
 
@@ -62,6 +64,7 @@ function buildSummary(
   parsed: ParsedImport,
   importBatchId: string,
   muni: number,
+  muniDana: number,
   riri: number,
 ): ImportSummary {
   const counts = countTransactions(parsed);
@@ -78,11 +81,12 @@ function buildSummary(
     },
     wallets: {
       muniInitialBalance: muni,
+      muniDanaInitialBalance: muniDana,
       ririInitialBalance: riri,
-      totalInitialBalance: muni + riri,
+      totalInitialBalance: muni + muniDana + riri,
     },
     transactions: counts,
-    kasRiil: muni + riri + counts.debetTotal - counts.kreditTotal,
+    kasRiil: muni + muniDana + riri + counts.debetTotal - counts.kreditTotal,
     duplicateReceiptCodes: 0,
   };
 }
@@ -96,14 +100,55 @@ export async function previewImport(db: Db, buffer: Buffer): Promise<ImportPrevi
   return buildPreview(parsed);
 }
 
+async function upsertWallet(
+  executor: DbExecutor,
+  holderName: string,
+  channel: string,
+  initialBalance: number,
+  fixedId?: string,
+): Promise<void> {
+  const [existing] = await executor
+    .select()
+    .from(wallets)
+    .where(eq(wallets.holderName, holderName))
+    .limit(1);
+
+  if (!existing) {
+    await executor
+      .insert(wallets)
+      .values({
+        ...(fixedId ? { id: fixedId } : {}),
+        holderName,
+        channel,
+        initialBalance,
+        isActive: true,
+      })
+      .onConflictDoNothing();
+    return;
+  }
+
+  await executor
+    .update(wallets)
+    .set({ initialBalance, isActive: true })
+    .where(eq(wallets.id, existing.id));
+}
+
 export async function runImport(input: RunImportInput): Promise<ImportSummary> {
-  const { db, buffer, fileName, initialBalanceMuni, initialBalanceRiri } = input;
+  const { db, buffer, fileName, initialBalanceMuni, initialBalanceMuniDana, initialBalanceRiri } =
+    input;
 
   if (!Number.isInteger(initialBalanceMuni) || initialBalanceMuni < 0) {
     throw new ImportError(
       400,
       "INVALID_ALLOCATION",
       "initial_balance_muni harus bilangan bulat >= 0.",
+    );
+  }
+  if (!Number.isInteger(initialBalanceMuniDana) || initialBalanceMuniDana < 0) {
+    throw new ImportError(
+      400,
+      "INVALID_ALLOCATION",
+      "initial_balance_muni_dana harus bilangan bulat >= 0.",
     );
   }
   if (!Number.isInteger(initialBalanceRiri) || initialBalanceRiri < 0) {
@@ -120,7 +165,7 @@ export async function runImport(input: RunImportInput): Promise<ImportSummary> {
     activePhaseCode: settings.activePhaseCode,
   });
 
-  const allocationTotal = initialBalanceMuni + initialBalanceRiri;
+  const allocationTotal = initialBalanceMuni + initialBalanceMuniDana + initialBalanceRiri;
   if (allocationTotal !== parsed.initialBalance) {
     throw new ImportError(
       400,
@@ -139,37 +184,21 @@ export async function runImport(input: RunImportInput): Promise<ImportSummary> {
 
   try {
     return await db.transaction(async (tx) => {
-      const walletRows = await tx
+      await upsertWallet(tx, "Muni (Tunai)", "Cash", initialBalanceMuni, MUNI_CASH_WALLET_ID);
+      await upsertWallet(tx, "Muni (DANA)", "DANA", initialBalanceMuniDana);
+      await upsertWallet(tx, "Riri", "Cash", initialBalanceRiri);
+
+      const [muni] = await tx
         .select()
         .from(wallets)
-        .where(inArray(wallets.holderName, [...WALLET_HOLDERS]));
-      let muni = walletRows.find((wallet) => wallet.holderName === "Muni");
-      let riri = walletRows.find((wallet) => wallet.holderName === "Riri");
-
+        .where(eq(wallets.holderName, "Muni (Tunai)"))
+        .limit(1);
       if (!muni) {
-        [muni] = await tx
-          .insert(wallets)
-          .values({ holderName: "Muni", channel: "Cash", initialBalance: initialBalanceMuni })
-          .returning();
-      } else {
-        await tx
-          .update(wallets)
-          .set({ initialBalance: initialBalanceMuni })
-          .where(eq(wallets.id, muni.id));
-        muni = { ...muni, initialBalance: initialBalanceMuni };
-      }
-
-      if (!riri) {
-        [riri] = await tx
-          .insert(wallets)
-          .values({ holderName: "Riri", channel: "Cash", initialBalance: initialBalanceRiri })
-          .returning();
-      } else {
-        await tx
-          .update(wallets)
-          .set({ initialBalance: initialBalanceRiri })
-          .where(eq(wallets.id, riri.id));
-        riri = { ...riri, initialBalance: initialBalanceRiri };
+        throw new ImportError(
+          500,
+          "WALLET_MISSING",
+          "Kantong Muni (Tunai) gagal disiapkan untuk impor.",
+        );
       }
 
       const previousImport = await tx
@@ -188,33 +217,66 @@ export async function runImport(input: RunImportInput): Promise<ImportSummary> {
             .orderBy(asc(budgetItems.createdAt), asc(budgetItems.id))
         : [];
 
-      if (previousBudget.length > 0) {
-        const conflictRows = await tx
-          .select({
-            id: transactions.id,
-            receiptCode: transactions.receiptCode,
-            transactionDate: transactions.transactionDate,
-            totalAmount: transactions.totalAmount,
-          })
-          .from(transactions)
-          .innerJoin(transactionItems, eq(transactionItems.transactionId, transactions.id))
-          .where(
-            and(
-              eq(transactions.source, MANUAL_SOURCE),
-              eq(transactions.isDeleted, false),
-              inArray(
-                transactionItems.budgetItemId,
-                previousBudget.map((item) => item.id),
-              ),
-            ),
-          );
+      const [importedMembersAll, importedBudgetAll] = await Promise.all([
+        tx.select({ id: members.id }).from(members).where(eq(members.source, IMPORT_SOURCE)),
+        tx
+          .select({ id: budgetItems.id })
+          .from(budgetItems)
+          .where(eq(budgetItems.source, IMPORT_SOURCE)),
+      ]);
 
-        const conflicts = Array.from(new Map(conflictRows.map((row) => [row.id, row])).values());
+      if (importedMembersAll.length > 0 || importedBudgetAll.length > 0) {
+        const importedMemberIds = new Set(importedMembersAll.map((member) => member.id));
+        const importedBudgetIds = new Set(importedBudgetAll.map((item) => item.id));
+
+        const manualTransactions = await tx
+          .select()
+          .from(transactions)
+          .where(and(eq(transactions.source, MANUAL_SOURCE), eq(transactions.isDeleted, false)));
+
+        const manualItems =
+          manualTransactions.length > 0
+            ? await tx
+                .select()
+                .from(transactionItems)
+                .where(
+                  inArray(
+                    transactionItems.transactionId,
+                    manualTransactions.map((transaction) => transaction.id),
+                  ),
+                )
+            : [];
+
+        const itemsByTransaction = new Map<string, typeof manualItems>();
+        for (const item of manualItems) {
+          const current = itemsByTransaction.get(item.transactionId) ?? [];
+          current.push(item);
+          itemsByTransaction.set(item.transactionId, current);
+        }
+
+        const conflicts = manualTransactions
+          .filter((transaction) => {
+            if (transaction.memberId && importedMemberIds.has(transaction.memberId)) return true;
+            return (itemsByTransaction.get(transaction.id) ?? []).some(
+              (item) => item.budgetItemId && importedBudgetIds.has(item.budgetItemId),
+            );
+          })
+          .map((transaction) => ({
+            id: transaction.id,
+            tanggal: transaction.transactionDate,
+            deskripsi:
+              itemsByTransaction.get(transaction.id)?.[0]?.description ||
+              transaction.notes ||
+              transaction.division,
+            jumlah: transaction.totalAmount,
+            receiptCode: transaction.receiptCode,
+          }));
+
         if (conflicts.length > 0) {
           throw new ImportError(
             409,
             "IMPORT_CONFLICT",
-            "Impor ulang diblokir karena ada transaksi MANUAL yang masih menautkan pagu hasil impor sebelumnya.",
+            "Impor ulang diblokir karena masih ada transaksi manual yang tertaut ke data hasil impor sebelumnya.",
             { conflicts },
           );
         }
@@ -367,7 +429,13 @@ export async function runImport(input: RunImportInput): Promise<ImportSummary> {
           .where(eq(transactions.id, previousTransactions[index].id));
       }
 
-      const summary = buildSummary(parsed, importBatchId, initialBalanceMuni, initialBalanceRiri);
+      const summary = buildSummary(
+        parsed,
+        importBatchId,
+        initialBalanceMuni,
+        initialBalanceMuniDana,
+        initialBalanceRiri,
+      );
       await tx.insert(auditLogs).values({
         actor: SYSTEM_IMPORTER_ACTOR,
         source: IMPORT_SOURCE,
@@ -380,6 +448,7 @@ export async function runImport(input: RunImportInput): Promise<ImportSummary> {
           headerRows: parsed.headerRows,
           initialBalance: {
             muni: initialBalanceMuni,
+            muniDana: initialBalanceMuniDana,
             riri: initialBalanceRiri,
           },
           summary,
@@ -389,7 +458,24 @@ export async function runImport(input: RunImportInput): Promise<ImportSummary> {
       return summary;
     });
   } catch (error) {
-    if (error instanceof ImportError) throw error;
+    if (error instanceof ImportError) {
+      if (error.code === "IMPORT_CONFLICT") {
+        const details = error.details as { conflicts?: unknown } | undefined;
+        await db.insert(auditLogs).values({
+          actor: SYSTEM_IMPORTER_ACTOR,
+          source: IMPORT_SOURCE,
+          entityType: "IMPORT_BATCH",
+          entityId: importBatchId,
+          action: "CONFLICT",
+          payload: {
+            fileName,
+            fileHash,
+            conflicts: details?.conflicts ?? [],
+          },
+        });
+      }
+      throw error;
+    }
     const code = (error as { code?: string }).code;
     if (code === "23505") {
       throw new ImportError(
