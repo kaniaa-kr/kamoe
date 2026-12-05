@@ -17,11 +17,6 @@ type WalletBalance = {
   balance: number;
 };
 
-type Draft = {
-  physical: string;
-  bank: string;
-};
-
 type ApiResponse = {
   ok?: boolean;
   message?: string;
@@ -33,14 +28,20 @@ function toAmount(value: string): number {
   return Number(value);
 }
 
-function walletLabel(wallet: WalletBalance): string {
-  return `Kas ${wallet.holderName} (${wallet.channel.toLowerCase() === "cash" ? "tunai" : wallet.channel.toLowerCase()})`;
+function isDana(wallet: WalletBalance): boolean {
+  return wallet.channel.toLowerCase() === "dana";
 }
 
-function emptyDrafts(wallets: WalletBalance[]): Record<string, Draft> {
-  return Object.fromEntries(
-    wallets.map((wallet) => [wallet.holderName, { physical: "", bank: "" }]),
-  );
+function channelName(wallet: WalletBalance): string {
+  return isDana(wallet) ? "DANA" : "Tunai";
+}
+
+function inputLabel(wallet: WalletBalance): string {
+  return isDana(wallet) ? "Saldo DANA di aplikasi" : "Uang tunai yang ada";
+}
+
+function emptyDrafts(wallets: WalletBalance[]): Record<string, string> {
+  return Object.fromEntries(wallets.map((wallet) => [wallet.holderName, ""]));
 }
 
 function DifferenceBadge({ difference }: { difference: number }) {
@@ -57,40 +58,10 @@ function DifferenceBadge({ difference }: { difference: number }) {
   return <StatusBadge tone="danger">Kurang {formatRupiah(Math.abs(difference))}</StatusBadge>;
 }
 
-function RupiahInput({
-  id,
-  value,
-  onChange,
-  label,
-}: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-  label: string;
-}) {
-  return (
-    <Field label={label} htmlFor={id}>
-      <div className="relative">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted">
-          Rp
-        </span>
-        <Input
-          id={id}
-          inputMode="numeric"
-          value={formatDigits(value)}
-          onChange={(event) => onChange(event.target.value.replace(/\D/g, ""))}
-          placeholder="0"
-          className="pl-9 text-right font-mono font-semibold tabular-nums"
-        />
-      </div>
-    </Field>
-  );
-}
-
 export function OpnameClient({ wallets }: { wallets: WalletBalance[] }) {
   const router = useRouter();
   const { toast } = useToast();
-  const [drafts, setDrafts] = useState<Record<string, Draft>>(() => emptyDrafts(wallets));
+  const [drafts, setDrafts] = useState<Record<string, string>>(() => emptyDrafts(wallets));
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -100,26 +71,14 @@ export function OpnameClient({ wallets }: { wallets: WalletBalance[] }) {
   const rows = useMemo(
     () =>
       wallets.map((wallet) => {
-        const draft = drafts[wallet.holderName] ?? { physical: "", bank: "" };
-        const touched = draft.physical.trim() !== "" || draft.bank.trim() !== "";
-        const actual = toAmount(draft.physical) + toAmount(draft.bank);
-        return {
-          wallet,
-          draft,
-          touched,
-          actual,
-          difference: actual - wallet.balance,
-        };
+        const stored = drafts[wallet.holderName];
+        const raw = typeof stored === "string" ? stored : "";
+        const touched = raw.trim() !== "";
+        const actual = toAmount(raw);
+        return { wallet, raw, touched, actual, difference: actual - wallet.balance };
       }),
     [drafts, wallets],
   );
-
-  function update(holderName: string, patch: Partial<Draft>) {
-    setDrafts((current) => ({
-      ...current,
-      [holderName]: { ...current[holderName], ...patch },
-    }));
-  }
 
   function handleReview(event: FormEvent) {
     event.preventDefault();
@@ -127,11 +86,9 @@ export function OpnameClient({ wallets }: { wallets: WalletBalance[] }) {
     setFormError(null);
     setReasonError(null);
 
-    const incomplete = rows.some(
-      (row) => row.draft.physical.trim() === "" || row.draft.bank.trim() === "",
-    );
+    const incomplete = rows.some((row) => !row.touched);
     if (incomplete) {
-      setFormError("Isi uang tunai dan saldo rekening untuk setiap kantong.");
+      setFormError("Isi jumlah untuk setiap kantong. Isi 0 jika kosong.");
       return;
     }
 
@@ -153,13 +110,12 @@ export function OpnameClient({ wallets }: { wallets: WalletBalance[] }) {
       transactionDate: todayInJakarta(),
       reason: reason.trim() || undefined,
       wallets: Object.fromEntries(
-        rows.map((row) => [
-          row.wallet.holderName,
-          {
-            physicalAmount: toAmount(row.draft.physical),
-            bankAmount: toAmount(row.draft.bank),
-          },
-        ]),
+        rows.map((row) => {
+          const amount = toAmount(row.raw);
+          const cash = isDana(row.wallet) ? 0 : amount;
+          const bank = isDana(row.wallet) ? amount : 0;
+          return [row.wallet.holderName, { physicalAmount: cash, bankAmount: bank }];
+        }),
       ),
     };
 
@@ -200,47 +156,59 @@ export function OpnameClient({ wallets }: { wallets: WalletBalance[] }) {
     <>
       <form onSubmit={handleReview} className="space-y-4">
         <div className="grid gap-4 lg:grid-cols-3">
-          {rows.map(({ wallet, draft, touched, actual, difference }) => (
+          {rows.map(({ wallet, raw, touched, actual, difference }) => (
             <section
               key={wallet.id}
-              className="rounded-card border border-line bg-surface p-4 sm:p-5"
+              className="flex flex-col rounded-card border border-line bg-surface p-4 sm:p-5"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="text-lg font-semibold tracking-tight text-ink">
                     {wallet.holderName}
                   </h2>
-                  <p className="text-sm text-muted">{walletLabel(wallet)}</p>
+                  <p className="text-sm text-muted">{channelName(wallet)}</p>
                 </div>
-                <div className="text-right">
-                  <p className="text-sm text-muted">Saldo menurut aplikasi</p>
+                <div className="shrink-0 text-right">
+                  <p className="text-sm text-muted">Menurut aplikasi</p>
                   <p className="font-mono font-semibold tabular-nums text-ink">
                     {formatRupiah(wallet.balance)}
                   </p>
                 </div>
               </div>
 
-              <div className="mt-4 space-y-3">
-                <RupiahInput
-                  id={`${wallet.id}-physical`}
-                  label="Uang tunai yang ada"
-                  value={draft.physical}
-                  onChange={(value) => update(wallet.holderName, { physical: value })}
-                />
-                <RupiahInput
-                  id={`${wallet.id}-bank`}
-                  label="Saldo rekening"
-                  value={draft.bank}
-                  onChange={(value) => update(wallet.holderName, { bank: value })}
-                />
+              <div className="mt-5">
+                <Field label={inputLabel(wallet)} htmlFor={`${wallet.id}-amount`}>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted">
+                      Rp
+                    </span>
+                    <Input
+                      id={`${wallet.id}-amount`}
+                      inputMode="numeric"
+                      value={formatDigits(raw)}
+                      onChange={(event) =>
+                        setDrafts((current) => ({
+                          ...current,
+                          [wallet.holderName]: event.target.value.replace(/\D/g, ""),
+                        }))
+                      }
+                      placeholder="0"
+                      className="pl-9 text-right font-mono font-semibold tabular-nums"
+                    />
+                  </div>
+                </Field>
               </div>
 
-              <div className="mt-4 flex items-center justify-between gap-3 rounded-control bg-canvas px-3 py-3">
+              <div className="mt-4 flex items-center justify-between gap-3 rounded-control bg-canvas px-4 py-3.5">
                 <div className="min-w-0">
-                  <p className="text-sm text-muted">Total uang yang ada</p>
-                  <p className="font-mono text-xl font-semibold tabular-nums text-ink">
-                    {touched ? formatRupiah(actual) : "Belum diisi"}
-                  </p>
+                  <p className="text-sm text-muted">Selisih</p>
+                  {touched ? (
+                    <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
+                      {formatRupiah(difference)}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-base font-medium text-muted">Belum diisi</p>
+                  )}
                 </div>
                 {touched ? <DifferenceBadge difference={difference} /> : null}
               </div>
@@ -287,7 +255,7 @@ export function OpnameClient({ wallets }: { wallets: WalletBalance[] }) {
           if (!pending) setConfirmOpen(false);
         }}
         title="Simpan hasil cek kas?"
-        description="Periksa selisih tiap pemegang kas sebelum menyimpan."
+        description="Periksa selisih tiap kantong sebelum menyimpan."
         variant="sheet"
         dismissible={!pending}
         footer={
@@ -312,11 +280,11 @@ export function OpnameClient({ wallets }: { wallets: WalletBalance[] }) {
                 <DifferenceBadge difference={row.difference} />
               </div>
               <div className="mt-1 flex items-center justify-between gap-2 text-sm text-muted">
-                <span>Saldo menurut aplikasi</span>
+                <span>Menurut aplikasi</span>
                 <span className="font-mono tabular-nums">{formatRupiah(row.wallet.balance)}</span>
               </div>
               <div className="flex items-center justify-between gap-2 text-sm text-muted">
-                <span>Total uang yang ada</span>
+                <span>Yang ada</span>
                 <span className="font-mono tabular-nums">{formatRupiah(row.actual)}</span>
               </div>
             </div>
