@@ -114,6 +114,13 @@ export async function recordHtmPayment(
     const settings = await getAppSettings(tx);
     const member = await findMember(tx, input.memberId);
 
+    // Cek status sebelum sinkronisasi. Sinkronisasi bisa menurunkan status PAID
+    // dari impor (yang tidak punya DEBET HTM) menjadi UNPAID, sehingga guard
+    // di bawah tidak akan pernah aktif untuk anggota tersebut.
+    if (member.htmStatus === "PAID") {
+      throw new MemberError(409, "HTM_ALREADY_PAID", "HTM anggota ini sudah lunas.");
+    }
+
     const synced = await syncMemberCache(tx, member.id, settings.htmAmount);
     const paidAmount = synced?.htmPaidAmount ?? 0;
     const remaining = settings.htmAmount - paidAmount;
