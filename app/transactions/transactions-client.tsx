@@ -30,6 +30,7 @@ import { compressReceiptImage } from "@/lib/images/compress-image";
 import { cn } from "@/lib/utils";
 import type { WalletBalance } from "@/lib/wallets/balance";
 import type { WalletTransferView } from "@/lib/wallets/transfers";
+import { HelpDrawer } from "@/components/help-drawer";
 
 export type WalletView = WalletBalance;
 
@@ -376,6 +377,17 @@ export function TransactionsClient({
       <PageHeader
         title="Transaksi"
         description="Catat pemasukan dan pengeluaran kas PARTISI 2026."
+        help={
+          <HelpDrawer
+            title="Cara pakai Transaksi"
+            steps={[
+              "Tekan Tambah transaksi untuk mencatat uang masuk (Pemasukan) atau uang keluar (Pengeluaran).",
+              "Pilih bidang dan, untuk pengeluaran, pilih anggaran yang dipakai agar sisa anggaran ikut berkurang.",
+              "Foto nota bisa dilampirkan. Foto dikompres otomatis dan dinamai sesuai nomor nota saat Unduh bukti nota.",
+              "Salah catat? Tekan titik tiga di baris transaksi lalu Edit atau Hapus.",
+            ]}
+          />
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <WalletTransferModal wallets={wallets} nextPath="/transactions" />

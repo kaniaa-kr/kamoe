@@ -24,6 +24,7 @@ import {
 import { getDb } from "@/lib/db";
 import { formatRupiah } from "@/lib/format";
 import { listWalletTransfers } from "@/lib/wallets/transfers";
+import { HelpDrawer } from "@/components/help-drawer";
 
 export const instant = false;
 
@@ -92,6 +93,17 @@ export default async function BerandaPage() {
       <PageHeader
         title="Beranda"
         description="Ringkasan uang kas PARTISI 2026."
+        help={
+          <HelpDrawer
+            title="Cara pakai Beranda"
+            steps={[
+              "Lihat angka Uang kas sekarang di kartu hijau. Itu total uang di semua kantong.",
+              "Di bawahnya ada rincian tiap kantong: Muni (Tunai), Muni (DANA), dan Riri.",
+              "Untuk memindahkan uang antar-kantong, misalnya Muni setor tunai ke DANA, tekan Pindah saldo. Total uang kas tidak berubah.",
+              "Kartu Sisa anggaran menunjukkan anggaran yang belum terpakai. Kartu di bawahnya hanya perkiraan, bukan saldo.",
+            ]}
+          />
+        }
         actions={
           <span className="hidden sm:block">
             <Link href="/transactions?tambah=1" className={buttonStyles()}>

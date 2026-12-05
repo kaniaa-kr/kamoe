@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { members, wallets } from "@/lib/db/schema";
 import { getAppSettings } from "@/lib/db/settings";
 import { MembersClient, type MemberView, type WalletView } from "./members-client";
+import { HelpDrawer } from "@/components/help-drawer";
 
 export const instant = false;
 
@@ -47,6 +48,17 @@ export default async function MembersPage() {
       <PageHeader
         title="Anggota"
         description="Kelola pembayaran HTM dan iuran rapat panitia PARTISI 2026."
+        help={
+          <HelpDrawer
+            title="Cara pakai Anggota"
+            steps={[
+              "Pilih tab Panitia atau Peserta, lalu cari nama atau bidang.",
+              "Untuk pelunasan HTM, tekan Catat pembayaran HTM, isi nominal, pilih pemegang kas, lalu simpan. Nominal yang kurang tercatat sebagai Kurang bayar.",
+              "Ketuk Rabes 1, Rabes 2, atau Ratek untuk menandai iuran lunas. Ketuk lagi untuk membatalkan.",
+              "Tekan Salin tagihan untuk membuat teks pengingat WhatsApp yang berisi daftar yang belum lunas.",
+            ]}
+          />
+        }
       />
 
       <MembersClient

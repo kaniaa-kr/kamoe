@@ -7,6 +7,19 @@ import { LogoutAction } from "@/components/logout-action";
 import { APP_NAME, APP_TAGLINE } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
+const EXPORT_ITEMS = [
+  {
+    href: "/api/export/lpj",
+    label: "Unduh laporan (LPJ)",
+    icon: FileDown,
+  },
+  {
+    href: "/api/export/receipts",
+    label: "Unduh bukti nota",
+    icon: Images,
+  },
+] as const;
+
 export function Sidebar({ active }: { active: NavKey }) {
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface lg:flex">
@@ -44,20 +57,20 @@ export function Sidebar({ active }: { active: NavKey }) {
       </nav>
 
       <div className="space-y-1 border-t border-line p-3">
-        <a
-          href="/api/export/lpj"
-          className="flex h-11 items-center gap-3 rounded-control px-3 text-sm font-medium text-muted transition-colors hover:bg-canvas hover:text-ink"
-        >
-          <FileDown className="size-[18px]" aria-hidden />
-          Unduh laporan (LPJ)
-        </a>
-        <a
-          href="/api/export/receipts"
-          className="flex h-11 items-center gap-3 rounded-control px-3 text-sm font-medium text-muted transition-colors hover:bg-canvas hover:text-ink"
-        >
-          <Images className="size-[18px]" aria-hidden />
-          Unduh bukti nota
-        </a>
+        <p className="px-3 pb-1 text-xs font-medium text-muted">Laporan</p>
+        {EXPORT_ITEMS.map((item) => {
+          const Icon = item.icon;
+          return (
+            <a
+              key={item.href}
+              href={item.href}
+              className="flex h-11 items-center gap-3 rounded-control px-3 text-sm font-medium text-muted transition-colors hover:bg-canvas hover:text-ink"
+            >
+              <Icon className="size-[18px]" aria-hidden />
+              {item.label}
+            </a>
+          );
+        })}
         <LogoutAction className="h-11 px-3 text-sm font-medium text-muted hover:text-danger" />
       </div>
     </aside>
