@@ -2,10 +2,20 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { Check, ChevronDown, Copy, Search, Settings2, UserRound } from "lucide-react";
+import { EmptyState } from "@/components/empty-state";
+import { StatusBadge } from "@/components/status-badge";
+import { Button } from "@/components/ui/button";
+import { Chip, Segmented } from "@/components/ui/chip";
+import { Dialog } from "@/components/ui/dialog";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Progress } from "@/components/ui/progress";
+import { useToast } from "@/components/ui/toast";
 import { todayInJakarta } from "@/lib/dates";
-import { formatRupiah } from "@/lib/format";
+import { formatDate, formatDigits, formatPaymentMethod, formatRupiah } from "@/lib/format";
 import { compressReceiptImage } from "@/lib/images/compress-image";
 import { buildArrearsReminder } from "@/lib/members/reminder";
+import { cn } from "@/lib/utils";
 
 type HtmStatus = "UNPAID" | "PARTIAL" | "PENDING_VERIFICATION" | "PAID";
 type IuranType = "RABES_1" | "RABES_2" | "RATEK";
@@ -42,11 +52,6 @@ type MembersClientProps = {
   iuranAmount: number;
 };
 
-type Message = {
-  type: "success" | "error" | "warning";
-  text: string;
-};
-
 type PaymentTarget = {
   member: MemberView;
   action: "PAY" | "CONFIRM";
@@ -62,14 +67,16 @@ type ApiResponse = {
   issues?: { path: string; message: string }[];
 };
 
-const STATUS_META: Record<HtmStatus, { label: string; className: string }> = {
-  UNPAID: { label: "Belum bayar", className: "bg-red-50 text-red-700 ring-red-200" },
-  PARTIAL: { label: "Parsial", className: "bg-amber-50 text-amber-700 ring-amber-200" },
-  PENDING_VERIFICATION: {
-    label: "Menunggu verifikasi",
-    className: "bg-yellow-50 text-yellow-800 ring-yellow-200",
-  },
-  PAID: { label: "Lunas", className: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
+type StatusFilter = "ALL" | HtmStatus;
+
+const STATUS_META: Record<
+  HtmStatus,
+  { label: string; tone: "success" | "warning" | "danger" | "primary" }
+> = {
+  UNPAID: { label: "Belum bayar", tone: "danger" },
+  PARTIAL: { label: "Kurang bayar", tone: "warning" },
+  PENDING_VERIFICATION: { label: "Menunggu dicek", tone: "primary" },
+  PAID: { label: "Lunas", tone: "success" },
 };
 
 const IURAN_ITEMS = [
@@ -78,13 +85,13 @@ const IURAN_ITEMS = [
   { key: "ratekPaid", type: "RATEK", label: "Ratek" },
 ] as const;
 
-const STATUS_FILTERS = [
-  { value: "ALL", label: "Semua status" },
-  { value: "UNPAID", label: "UNPAID" },
-  { value: "PARTIAL", label: "PARTIAL" },
-  { value: "PENDING_VERIFICATION", label: "PENDING_VERIFICATION" },
-  { value: "PAID", label: "PAID" },
-] as const;
+const STATUS_FILTERS: ReadonlyArray<{ value: StatusFilter; label: string }> = [
+  { value: "ALL", label: "Semua" },
+  { value: "UNPAID", label: "Belum bayar" },
+  { value: "PARTIAL", label: "Kurang bayar" },
+  { value: "PAID", label: "Lunas" },
+  { value: "PENDING_VERIFICATION", label: "Menunggu dicek" },
+];
 
 async function postMemberAction(
   path: string,
@@ -96,18 +103,18 @@ async function postMemberAction(
 
   if (response.status === 401) {
     onUnauthorized();
-    throw new Error("Sesi tidak valid. Silakan masuk kembali.");
+    throw new Error("Sesi berakhir. Silakan masuk kembali.");
   }
   if (!response.ok) {
     const issue = body.issues?.[0];
     throw new Error(
       issue
-        ? `${body.message ?? "Data tidak valid"} (${issue.message})`
-        : (body.message ?? "Permintaan gagal diproses."),
+        ? `${body.message ?? "Data belum lengkap"} (${issue.message})`
+        : (body.message ?? "Permintaan gagal diproses. Coba lagi."),
     );
   }
   if (!body.member) {
-    throw new Error("Respons server tidak memuat data anggota terbaru.");
+    throw new Error("Data anggota terbaru tidak diterima. Muat ulang halaman.");
   }
 
   return body as ApiResponse & { member: MemberView };
@@ -149,6 +156,19 @@ function memberPatch(member: MemberView): MemberView {
   };
 }
 
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function walletLabel(wallet: WalletView): string {
+  return `Kas ${wallet.holderName} (${wallet.channel.toLowerCase() === "cash" ? "tunai" : wallet.channel.toLowerCase()})`;
+}
+
 export function MembersClient({
   initialMembers,
   wallets,
@@ -156,11 +176,11 @@ export function MembersClient({
   iuranAmount,
 }: MembersClientProps) {
   const router = useRouter();
+  const { toast } = useToast();
   const [members, setMembers] = useState(initialMembers);
   const [tab, setTab] = useState<"panitia" | "peserta">("panitia");
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<(typeof STATUS_FILTERS)[number]["value"]>("ALL");
-  const [message, setMessage] = useState<Message | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [paymentTarget, setPaymentTarget] = useState<PaymentTarget | null>(null);
   const [resetTarget, setResetTarget] = useState<MemberView | null>(null);
@@ -170,14 +190,25 @@ export function MembersClient({
   const panitiaCount = members.filter((member) => member.role === "panitia").length;
   const pesertaCount = members.filter((member) => member.role === "peserta").length;
 
+  const tabMembers = useMemo(() => members.filter((member) => member.role === tab), [members, tab]);
+
+  const summary = useMemo(
+    () => ({
+      paid: tabMembers.filter((member) => member.htmStatus === "PAID").length,
+      partial: tabMembers.filter((member) => member.htmStatus === "PARTIAL").length,
+      unpaid: tabMembers.filter((member) => member.htmStatus === "UNPAID").length,
+      pending: tabMembers.filter((member) => member.htmStatus === "PENDING_VERIFICATION").length,
+    }),
+    [tabMembers],
+  );
+
   function goToLogin() {
     router.replace("/login?next=/members");
   }
 
   const visibleMembers = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    return members.filter((member) => {
-      if (member.role !== tab) return false;
+    return tabMembers.filter((member) => {
       if (statusFilter !== "ALL" && member.htmStatus !== statusFilter) return false;
       if (!normalizedQuery) return true;
       return (
@@ -185,7 +216,7 @@ export function MembersClient({
         (member.division ?? "").toLowerCase().includes(normalizedQuery)
       );
     });
-  }, [members, query, statusFilter, tab]);
+  }, [tabMembers, query, statusFilter]);
 
   function updateMember(member: MemberView) {
     const patch = memberPatch(member);
@@ -198,7 +229,6 @@ export function MembersClient({
     if (busyKey) return;
     const label = IURAN_ITEMS.find((item) => item.type === paymentType)?.label ?? paymentType;
     setBusyKey(`iuran:${member.id}:${paymentType}`);
-    setMessage(null);
 
     try {
       const form = new FormData();
@@ -212,17 +242,13 @@ export function MembersClient({
 
       const body = await postMemberAction(`/api/members/${member.id}/iuran`, form, goToLogin);
       updateMember(body.member);
-      setMessage({
-        type: "success",
-        text: enabled
-          ? `Iuran ${label} ${member.name} berhasil dicatat.`
-          : `Iuran ${label} ${member.name} dibatalkan dan transaksi di-soft-delete.`,
-      });
+      toast(
+        enabled
+          ? `Iuran ${label} ${member.name} tercatat.`
+          : `Iuran ${label} ${member.name} dibatalkan.`,
+      );
     } catch (error) {
-      setMessage({
-        type: "error",
-        text: error instanceof Error ? error.message : "Toggle iuran gagal diproses.",
-      });
+      toast(error instanceof Error ? error.message : "Iuran gagal disimpan.", "error");
     } finally {
       setBusyKey(null);
     }
@@ -232,126 +258,144 @@ export function MembersClient({
     try {
       const text = buildArrearsReminder(members, htmAmount);
       await copyToClipboard(text);
-      setMessage({
-        type: "success",
-        text: "Daftar tunggakan disalin. Tempel langsung di WhatsApp.",
-      });
+      toast("Daftar tagihan disalin. Tempel langsung di WhatsApp.");
     } catch (error) {
-      setMessage({
-        type: "error",
-        text: error instanceof Error ? error.message : "Gagal menyalin daftar tunggakan.",
-      });
+      toast(error instanceof Error ? error.message : "Gagal menyalin daftar tagihan.", "error");
     }
   }
 
   function handlePaymentSuccess(member: MemberView, warning?: string) {
     updateMember(member);
     setPaymentTarget(null);
-    setMessage(
-      warning
-        ? { type: "warning", text: warning }
-        : { type: "success", text: "Pembayaran HTM tersimpan dan cache anggota diperbarui." },
-    );
+    toast(warning ?? "Pembayaran tersimpan.", warning ? "info" : "success");
   }
 
   function handleResetSuccess(member: MemberView) {
     updateMember(member);
     setResetTarget(null);
-    setMessage({ type: "success", text: "Status anggota direset ke Belum Bayar." });
+    toast("Status anggota kembali menjadi belum bayar.");
   }
 
   return (
-    <div className="space-y-5">
-      {message ? <MessagePanel message={message} onDismiss={() => setMessage(null)} /> : null}
+    <div className="space-y-4">
+      <section className="rounded-card border border-line bg-surface p-4 sm:p-5">
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          label="Kelompok anggota"
+          items={[
+            { value: "panitia", label: "Panitia", count: panitiaCount },
+            { value: "peserta", label: "Peserta", count: pesertaCount },
+          ]}
+        />
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5">
-        <div className="grid grid-cols-2 gap-2 rounded-xl bg-zinc-100 p-1">
-          <TabButton
-            active={tab === "panitia"}
-            label="Panitia"
-            count={panitiaCount}
-            onClick={() => setTab("panitia")}
-          />
-          <TabButton
-            active={tab === "peserta"}
-            label="Peserta"
-            count={pesertaCount}
-            onClick={() => setTab("peserta")}
-          />
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <SummaryStat label="Lunas" value={summary.paid} tone="success" />
+          <SummaryStat label="Kurang bayar" value={summary.partial} tone="warning" />
+          <SummaryStat label="Belum bayar" value={summary.unpaid} tone="danger" />
         </div>
+        {summary.pending > 0 ? (
+          <p className="mt-2 text-sm text-muted">{summary.pending} anggota menunggu dicek.</p>
+        ) : null}
 
-        <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Cari nama atau bidang…"
-            className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
-          />
-          <select
-            value={statusFilter}
-            onChange={(event) =>
-              setStatusFilter(event.target.value as (typeof STATUS_FILTERS)[number]["value"])
-            }
-            className="rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
-          >
-            {STATUS_FILTERS.map((filter) => (
-              <option key={filter.value} value={filter.value}>
-                {filter.label}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={handleCopyReminder}
-            className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800"
-          >
-            Copy Daftar Tunggakan
-          </button>
-        </div>
-
-        <div className="mt-3 flex flex-col gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-xs text-zinc-600 sm:flex-row sm:items-center sm:justify-between">
-          <span className="font-medium text-zinc-700">Dompet &amp; tanggal untuk toggle iuran</span>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={iuranWalletId}
-              onChange={(event) => setIuranWalletId(event.target.value)}
-              className="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-900"
-            >
-              {wallets.map((wallet) => (
-                <option key={wallet.id} value={wallet.id}>
-                  {wallet.holderName} · {wallet.channel}
-                </option>
-              ))}
-            </select>
-            <input
-              type="date"
-              value={iuranDate}
-              onChange={(event) => setIuranDate(event.target.value)}
-              className="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-900"
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
+              aria-hidden
+            />
+            <Input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Cari nama atau bidang"
+              aria-label="Cari anggota"
+              className="pl-9"
             />
           </div>
+          <Button variant="secondary" onClick={handleCopyReminder}>
+            <Copy className="size-4" aria-hidden />
+            Salin tagihan WhatsApp
+          </Button>
         </div>
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          {STATUS_FILTERS.map((filter) => (
+            <Chip
+              key={filter.value}
+              active={statusFilter === filter.value}
+              onClick={() => setStatusFilter(filter.value)}
+            >
+              {filter.label}
+            </Chip>
+          ))}
+        </div>
+
+        <details className="group mt-3 rounded-control border border-line bg-canvas">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium text-muted">
+            <span className="flex items-center gap-2">
+              <Settings2 className="size-4" aria-hidden />
+              Pengaturan iuran
+            </span>
+            <ChevronDown
+              className="size-4 transition-transform group-open:rotate-180"
+              aria-hidden
+            />
+          </summary>
+          <div className="grid gap-3 border-t border-line px-3 py-3 sm:grid-cols-2">
+            <Field label="Pemegang kas" htmlFor="iuran-wallet">
+              <Select
+                id="iuran-wallet"
+                value={iuranWalletId}
+                onChange={(event) => setIuranWalletId(event.target.value)}
+              >
+                {wallets.map((wallet) => (
+                  <option key={wallet.id} value={wallet.id}>
+                    {walletLabel(wallet)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Tanggal iuran" htmlFor="iuran-date">
+              <Input
+                id="iuran-date"
+                type="date"
+                value={iuranDate}
+                onChange={(event) => setIuranDate(event.target.value)}
+              />
+            </Field>
+          </div>
+        </details>
       </section>
 
-      <div className="flex items-center justify-between px-1 text-xs text-zinc-500">
-        <span>
-          Menampilkan <span className="font-semibold text-zinc-800">{visibleMembers.length}</span>{" "}
-          anggota
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm text-muted">
+        <span>{visibleMembers.length} anggota ditampilkan</span>
         <span className="tabular-nums">
           Iuran per rapat {formatRupiah(iuranAmount)} · HTM {formatRupiah(htmAmount)}
         </span>
       </div>
 
       {visibleMembers.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-zinc-300 bg-white px-5 py-10 text-center text-sm text-zinc-500">
-          Tidak ada anggota yang cocok dengan pencarian atau filter status.
-        </p>
+        <EmptyState
+          icon={<UserRound className="size-5" aria-hidden />}
+          title="Tidak ada anggota yang cocok"
+          description="Ubah kata pencarian atau pilih filter lain."
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setQuery("");
+                setStatusFilter("ALL");
+              }}
+            >
+              Tampilkan semua anggota
+            </Button>
+          }
+        />
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-2">
           {visibleMembers.map((member) => (
-            <MemberCard
+            <MemberRow
               key={member.id}
               member={member}
               htmAmount={htmAmount}
@@ -366,7 +410,7 @@ export function MembersClient({
       )}
 
       {paymentTarget ? (
-        <HtmPaymentModal
+        <HtmPaymentDialog
           member={paymentTarget.member}
           action={paymentTarget.action}
           htmAmount={htmAmount}
@@ -378,7 +422,7 @@ export function MembersClient({
       ) : null}
 
       {resetTarget ? (
-        <ResetPendingModal
+        <ResetPendingDialog
           member={resetTarget}
           onClose={() => setResetTarget(null)}
           onSuccess={handleResetSuccess}
@@ -389,34 +433,26 @@ export function MembersClient({
   );
 }
 
-function TabButton({
-  active,
+function SummaryStat({
   label,
-  count,
-  onClick,
+  value,
+  tone,
 }: {
-  active: boolean;
   label: string;
-  count: number;
-  onClick: () => void;
+  value: number;
+  tone: "success" | "warning" | "danger";
 }) {
+  const toneClass =
+    tone === "success" ? "text-success" : tone === "warning" ? "text-warning" : "text-danger";
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${
-        active ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500 hover:text-zinc-800"
-      }`}
-    >
-      {label}
-      <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs tabular-nums text-zinc-600">
-        {count}
-      </span>
-    </button>
+    <div className="rounded-control border border-line bg-canvas px-3 py-2.5">
+      <p className="text-sm text-muted">{label}</p>
+      <p className={cn("mt-0.5 text-xl font-semibold tabular-nums", toneClass)}>{value}</p>
+    </div>
   );
 }
 
-function MemberCard({
+function MemberRow({
   member,
   htmAmount,
   busyKey,
@@ -435,54 +471,46 @@ function MemberCard({
 }) {
   const status = STATUS_META[member.htmStatus];
   const remaining = Math.max(0, htmAmount - member.htmPaidAmount);
-  const roleLabel = member.role === "panitia" ? "Panitia" : "Peserta";
+  const percentage = htmAmount > 0 ? (member.htmPaidAmount / htmAmount) * 100 : 0;
 
   return (
-    <li className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-base font-semibold tracking-tight text-zinc-950">
-            {member.name}
-          </p>
-          <p className="mt-0.5 text-xs text-zinc-500">
-            {roleLabel}
-            {member.division ? ` · ${member.division}` : ""}
-          </p>
+    <li className="rounded-card border border-line bg-surface px-3 py-3 sm:px-4">
+      <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-[minmax(0,1.7fr)_7rem_10.5rem_10.5rem_7.5rem] lg:items-center lg:gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary">
+            {initialsOf(member.name)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold text-ink">{member.name}</p>
+            <p className="truncate text-sm text-muted">{member.division ?? "Tanpa bidang"}</p>
+          </div>
+          <span className="lg:hidden">
+            <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+          </span>
         </div>
-        <span
-          className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset ${status.className}`}
-        >
-          {status.label}
-        </span>
-      </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2">
-          <p className="text-[11px] text-zinc-500">HTM dibayar</p>
-          <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-zinc-950">
-            {formatRupiah(member.htmPaidAmount)}
-          </p>
+        <div className="hidden lg:block">
+          <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
         </div>
-        <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2">
-          <p className="text-[11px] text-zinc-500">Sisa HTM</p>
-          <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-zinc-950">
-            {formatRupiah(remaining)}
-          </p>
+
+        <div>
+          <div className="flex items-center justify-between gap-2 text-sm lg:flex-col lg:items-start lg:gap-0">
+            <span className="text-muted">HTM</span>
+            <span className="whitespace-nowrap font-medium tabular-nums text-ink">
+              {formatRupiah(member.htmPaidAmount)} / {formatRupiah(htmAmount)}
+            </span>
+          </div>
+          <div className="mt-1.5">
+            <Progress value={percentage} label={`Pembayaran HTM ${member.name}`} />
+          </div>
+          {remaining > 0 ? (
+            <p className="mt-1 text-sm text-muted">Kurang {formatRupiah(remaining)}</p>
+          ) : null}
         </div>
-      </div>
 
-      {member.htmStatus === "PENDING_VERIFICATION" ? (
-        <p className="mt-3 rounded-xl border border-yellow-200 bg-yellow-50 px-3 py-2 text-xs leading-5 text-yellow-800">
-          Menunggu verifikasi bukti:{" "}
-          <span className="font-medium">{member.htmReceiptNote ?? "belum ada catatan"}</span>
-        </p>
-      ) : null}
-
-      {member.role === "panitia" ? (
-        <div className="mt-4">
-          <p className="text-xs font-medium text-zinc-500">Iuran rapat</p>
-          <div className="mt-2 grid grid-cols-3 gap-2">
-            {IURAN_ITEMS.map((item) => {
+        <div className="flex flex-wrap items-center gap-1.5">
+          {member.role === "panitia" ? (
+            IURAN_ITEMS.map((item) => {
               const paid = member[item.key];
               const busy = busyKey === `iuran:${member.id}:${item.type}`;
               return (
@@ -492,69 +520,58 @@ function MemberCard({
                   aria-pressed={paid}
                   disabled={busyKey !== null}
                   onClick={() => onToggleIuran(member, item.type, !paid)}
-                  className={`rounded-xl border px-2 py-2 text-center transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={cn(
+                    "inline-flex h-11 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
                     paid
-                      ? "border-emerald-700 bg-emerald-700 text-white"
-                      : "border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400"
-                  }`}
+                      ? "border-success/30 bg-success-soft text-success"
+                      : "border-line bg-surface text-muted hover:text-ink",
+                  )}
                 >
-                  <span className="block text-xs font-semibold">{item.label}</span>
-                  <span
-                    className={`mt-0.5 block text-[10px] ${
-                      paid ? "text-emerald-100" : "text-zinc-500"
-                    }`}
-                  >
-                    {busy ? "Menyimpan…" : paid ? "Lunas" : "Belum"}
-                  </span>
+                  {paid ? <Check className="size-3.5" aria-hidden /> : null}
+                  {busy ? "Menyimpan…" : item.label}
                 </button>
               );
-            })}
-          </div>
+            })
+          ) : (
+            <span className="text-sm text-muted">Iuran rapat khusus panitia</span>
+          )}
         </div>
+
+        <div className="flex items-center justify-end gap-2">
+          {member.htmStatus === "PENDING_VERIFICATION" ? (
+            <>
+              <Button size="sm" onClick={() => onConfirm(member)}>
+                Konfirmasi
+              </Button>
+              <Button size="sm" variant="dangerGhost" onClick={() => onReset(member)}>
+                Reset
+              </Button>
+            </>
+          ) : member.htmStatus !== "PAID" ? (
+            <Button size="sm" variant="soft" onClick={() => onPay(member)}>
+              Catat bayar
+            </Button>
+          ) : (
+            <span className="text-sm font-medium text-success">Sudah lunas</span>
+          )}
+        </div>
+      </div>
+
+      {member.htmStatus === "PENDING_VERIFICATION" && member.htmReceiptNote ? (
+        <p className="mt-2 text-sm text-warning">Bukti: {member.htmReceiptNote}</p>
       ) : null}
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        {member.htmStatus === "PENDING_VERIFICATION" ? (
-          <>
-            <button
-              type="button"
-              onClick={() => onConfirm(member)}
-              className="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800"
-            >
-              Konfirmasi Lunas
-            </button>
-            <button
-              type="button"
-              onClick={() => onReset(member)}
-              className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100"
-            >
-              Reset ke Belum Bayar
-            </button>
-          </>
-        ) : member.htmStatus !== "PAID" ? (
-          <button
-            type="button"
-            onClick={() => onPay(member)}
-            className="rounded-xl bg-zinc-950 px-3 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800"
-          >
-            Catat Pembayaran HTM
-          </button>
-        ) : (
-          <span className="text-xs font-medium text-emerald-700">HTM sudah lunas</span>
-        )}
-
-        {member.htmPaidAt ? (
-          <span className="text-xs text-zinc-400 tabular-nums">
-            Bayar terakhir {member.htmPaidAt}
-            {member.htmPaymentMethod ? ` · ${member.htmPaymentMethod}` : ""}
-          </span>
-        ) : null}
-      </div>
+      {member.htmPaidAt ? (
+        <p className="mt-1.5 text-sm text-muted tabular-nums">
+          Bayar terakhir {formatDate(member.htmPaidAt)}
+          {member.htmPaymentMethod ? ` · ${formatPaymentMethod(member.htmPaymentMethod)}` : ""}
+        </p>
+      ) : null}
     </li>
   );
 }
 
-function HtmPaymentModal({
+function HtmPaymentDialog({
   member,
   action,
   htmAmount,
@@ -597,11 +614,11 @@ function HtmPaymentModal({
     setError(null);
 
     try {
-      if (!walletId) throw new Error("Pilih dompet Muni atau Riri.");
+      if (!walletId) throw new Error("Pilih kantong kas.");
       if (action === "PAY") {
         const parsedAmount = Number(amount);
         if (!Number.isInteger(parsedAmount) || parsedAmount <= 0) {
-          throw new Error("Nominal pembayaran harus bilangan bulat > 0.");
+          throw new Error("Nominal pembayaran harus bilangan bulat lebih dari 0.");
         }
         if (parsedAmount > remaining) {
           throw new Error(`Nominal melebihi sisa HTM ${formatRupiah(remaining)}.`);
@@ -610,7 +627,7 @@ function HtmPaymentModal({
           throw new Error(`Pelunasan sisa harus tepat ${formatRupiah(remaining)}.`);
         }
         if (paymentMode === "PARTIAL" && parsedAmount >= remaining) {
-          throw new Error("Pembayaran parsial harus kurang dari sisa HTM.");
+          throw new Error("Pembayaran sebagian harus kurang dari sisa HTM.");
         }
       }
 
@@ -629,154 +646,140 @@ function HtmPaymentModal({
       const body = await postMemberAction(`/api/members/${member.id}/htm`, form, onUnauthorized);
       onSuccess(body.member, body.uploadWarning);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Pembayaran HTM gagal diproses.");
+      setError(caught instanceof Error ? caught.message : "Pembayaran gagal disimpan. Coba lagi.");
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <ModalShell
-      title={action === "CONFIRM" ? "Konfirmasi Lunas" : "Catat Pembayaran HTM"}
+    <Dialog
+      open
       onClose={onClose}
+      title={action === "CONFIRM" ? "Konfirmasi pembayaran" : "Catat pembayaran"}
+      description={member.name}
+      variant="sheet"
+      dismissible={!pending}
+      footer={
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="secondary" onClick={onClose} disabled={pending}>
+            Batal
+          </Button>
+          <Button type="submit" form="htm-payment-form" disabled={pending}>
+            {pending
+              ? "Menyimpan…"
+              : action === "CONFIRM"
+                ? "Konfirmasi pembayaran"
+                : "Simpan pembayaran"}
+          </Button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm">
-          <p className="font-medium text-zinc-900">{member.name}</p>
-          <p className="mt-0.5 text-xs text-zinc-500 tabular-nums">
+      <form id="htm-payment-form" onSubmit={handleSubmit} className="space-y-4">
+        <div className="rounded-control bg-canvas px-3 py-2.5">
+          <p className="font-medium text-ink">{member.name}</p>
+          <p className="text-sm text-muted tabular-nums">
             {action === "CONFIRM"
-              ? `Membuat transaksi DEBET sebesar ${formatRupiah(htmAmount)}.`
-              : `Sisa HTM saat ini ${formatRupiah(remaining)}.`}
+              ? `Pemasukan HTM ${formatRupiah(htmAmount)} akan dicatat.`
+              : `Sisa HTM ${formatRupiah(remaining)}.`}
           </p>
         </div>
 
         {action === "PAY" ? (
           <>
-            <div className="grid grid-cols-2 gap-2 rounded-xl bg-zinc-100 p-1">
-              <button
-                type="button"
-                onClick={() => changePaymentMode("PARTIAL")}
-                className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
-                  paymentMode === "PARTIAL" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500"
-                }`}
-              >
-                Parsial
-              </button>
-              <button
-                type="button"
-                onClick={() => changePaymentMode("PAID")}
-                className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
-                  paymentMode === "PAID" ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-500"
-                }`}
-              >
-                Lunasi Sisa
-              </button>
-            </div>
+            <Segmented
+              value={paymentMode}
+              onChange={changePaymentMode}
+              label="Cara bayar"
+              items={[
+                { value: "PAID", label: "Lunasi sisa" },
+                { value: "PARTIAL", label: "Bayar sebagian" },
+              ]}
+            />
 
-            <label className="block">
-              <span className="text-sm font-medium text-zinc-700">Nominal bayar</span>
-              <div className="mt-1 flex items-center rounded-xl border border-zinc-300 bg-white focus-within:border-zinc-900 focus-within:ring-2 focus-within:ring-zinc-900/10">
-                <span className="pl-3 text-sm text-zinc-400">Rp</span>
-                <input
+            <Field
+              label="Nominal bayar"
+              htmlFor="htm-amount"
+              hint={paymentMode === "PAID" ? "Otomatis sesuai sisa HTM." : undefined}
+            >
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted">
+                  Rp
+                </span>
+                <Input
+                  id="htm-amount"
                   inputMode="numeric"
-                  value={amount}
+                  value={formatDigits(amount)}
                   readOnly={paymentMode === "PAID"}
                   onChange={(event) => setAmount(event.target.value.replace(/\D/g, ""))}
-                  className="w-full bg-transparent px-2 py-2.5 text-right font-mono text-base tabular-nums text-zinc-950 outline-none read-only:text-zinc-500"
+                  className="pl-9 text-right font-semibold tabular-nums read-only:text-muted"
                 />
               </div>
-            </label>
+            </Field>
           </>
         ) : null}
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block">
-            <span className="text-sm font-medium text-zinc-700">Dompet</span>
-            <select
+          <Field label="Pemegang kas" htmlFor="htm-wallet">
+            <Select
+              id="htm-wallet"
               value={walletId}
               onChange={(event) => setWalletId(event.target.value)}
-              className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900"
             >
               {wallets.map((wallet) => (
                 <option key={wallet.id} value={wallet.id}>
-                  {wallet.holderName} · {wallet.channel}
+                  {walletLabel(wallet)}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </Field>
 
-          <label className="block">
-            <span className="text-sm font-medium text-zinc-700">Metode</span>
-            <select
+          <Field label="Metode" htmlFor="htm-method">
+            <Select
+              id="htm-method"
               value={paymentMethod}
               onChange={(event) => setPaymentMethod(event.target.value as "Cash" | "Transfer")}
-              className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900"
             >
-              <option value="Cash">Cash</option>
+              <option value="Cash">Tunai</option>
               <option value="Transfer">Transfer</option>
-            </select>
-          </label>
+            </Select>
+          </Field>
         </div>
 
-        <label className="block">
-          <span className="text-sm font-medium text-zinc-700">Tanggal transaksi</span>
-          <input
+        <Field label="Tanggal pembayaran" htmlFor="htm-date">
+          <Input
+            id="htm-date"
             type="date"
             value={transactionDate}
             onChange={(event) => setTransactionDate(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900"
           />
-        </label>
+        </Field>
 
-        <label className="block">
-          <span className="text-sm font-medium text-zinc-700">Bukti transfer (opsional)</span>
+        <Field
+          label="Bukti pembayaran (opsional)"
+          htmlFor="htm-receipt"
+          hint="Foto dikompres otomatis agar ringan."
+        >
           <input
+            id="htm-receipt"
             type="file"
             accept="image/*"
             onChange={handleFileChange}
-            className="mt-1 block w-full text-xs text-zinc-500 file:mr-3 file:rounded-lg file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-zinc-700"
+            className="block w-full text-sm text-muted file:mr-3 file:rounded-control file:border-0 file:bg-canvas file:px-3 file:py-2 file:text-sm file:font-semibold file:text-ink"
           />
-          <span className="mt-1 block text-[11px] leading-4 text-zinc-500">
-            Dikompres otomatis menjadi JPEG maksimal 300 KB dan 1280px.
-          </span>
-        </label>
+        </Field>
 
         {error ? (
-          <p
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 tabular-nums"
-          >
+          <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">
             {error}
           </p>
         ) : null}
-
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={pending}
-            className="rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50"
-          >
-            Batal
-          </button>
-          <button
-            type="submit"
-            disabled={pending}
-            className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {pending
-              ? "Menyimpan…"
-              : action === "CONFIRM"
-                ? "Konfirmasi Lunas"
-                : "Simpan Pembayaran"}
-          </button>
-        </div>
       </form>
-    </ModalShell>
+    </Dialog>
   );
 }
 
-function ResetPendingModal({
+function ResetPendingDialog({
   member,
   onClose,
   onSuccess,
@@ -795,7 +798,7 @@ function ResetPendingModal({
     event.preventDefault();
     if (pending) return;
     if (!reason.trim()) {
-      setError("Alasan reset wajib diisi.");
+      setError("Alasan wajib diisi.");
       return;
     }
 
@@ -808,111 +811,53 @@ function ResetPendingModal({
       const body = await postMemberAction(`/api/members/${member.id}/htm`, form, onUnauthorized);
       onSuccess(body.member);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Reset status gagal diproses.");
+      setError(caught instanceof Error ? caught.message : "Status gagal diubah. Coba lagi.");
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <ModalShell title="Reset ke Belum Bayar" onClose={onClose}>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <p className="text-sm leading-6 text-zinc-600">
-          Status <span className="font-medium text-zinc-900">{member.name}</span> akan diubah dari
-          PENDING_VERIFICATION menjadi UNPAID. Alasan wajib dicatat ke audit log.
+    <Dialog
+      open
+      onClose={onClose}
+      title="Kembalikan ke belum bayar"
+      description={member.name}
+      variant="sheet"
+      dismissible={!pending}
+      footer={
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="secondary" onClick={onClose} disabled={pending}>
+            Batal
+          </Button>
+          <Button type="submit" form="reset-member-form" variant="danger" disabled={pending}>
+            {pending ? "Menyimpan…" : "Kembalikan status"}
+          </Button>
+        </div>
+      }
+    >
+      <form id="reset-member-form" onSubmit={handleSubmit} className="space-y-4">
+        <p className="text-sm leading-6 text-muted">
+          Status <span className="font-medium text-ink">{member.name}</span> akan kembali menjadi
+          belum bayar. Alasan dicatat untuk riwayat.
         </p>
-        <label className="block">
-          <span className="text-sm font-medium text-zinc-700">Alasan reset</span>
-          <textarea
+
+        <Field label="Alasan" htmlFor="reset-reason">
+          <Textarea
+            id="reset-reason"
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             rows={3}
-            className="mt-1 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
             placeholder="Contoh: Bukti transfer tidak valid atau bukan milik anggota."
           />
-        </label>
+        </Field>
 
         {error ? (
-          <p
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 tabular-nums"
-          >
+          <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">
             {error}
           </p>
         ) : null}
-
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={pending}
-            className="rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50"
-          >
-            Batal
-          </button>
-          <button
-            type="submit"
-            disabled={pending}
-            className="rounded-xl bg-red-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {pending ? "Menyimpan…" : "Reset Status"}
-          </button>
-        </div>
       </form>
-    </ModalShell>
-  );
-}
-
-function ModalShell({
-  title,
-  onClose,
-  children,
-}: {
-  title: string;
-  onClose: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4">
-      <div className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:max-w-md sm:rounded-2xl sm:p-6">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold tracking-tight text-zinc-950">{title}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup"
-            className="rounded-lg px-2 py-1 text-lg leading-none text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700"
-          >
-            ×
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function MessagePanel({ message, onDismiss }: { message: Message; onDismiss: () => void }) {
-  const styles: Record<Message["type"], string> = {
-    success: "border-emerald-200 bg-emerald-50 text-emerald-800",
-    warning: "border-amber-200 bg-amber-50 text-amber-800",
-    error: "border-red-200 bg-red-50 text-red-800",
-  };
-
-  return (
-    <section
-      role={message.type === "error" ? "alert" : "status"}
-      className={`flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm ${styles[message.type]}`}
-    >
-      <p className="leading-6">{message.text}</p>
-      <button
-        type="button"
-        onClick={onDismiss}
-        aria-label="Tutup pesan"
-        className="rounded-lg px-1.5 py-0.5 text-base leading-none opacity-60 transition hover:opacity-100"
-      >
-        ×
-      </button>
-    </section>
+    </Dialog>
   );
 }

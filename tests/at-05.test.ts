@@ -28,7 +28,7 @@ describe("AT-05 — pelunasan HTM parsial (PARTIAL)", () => {
 
   it("membuat transaksi DEBET HTM dan memperbarui cache member menjadi PARTIAL", async () => {
     const db = getTestDb();
-    const muni = await getWallet("Muni");
+    const muni = await getWallet("Muni (Tunai)");
     const member = await insertMember({
       name: "Peserta AT-05",
       role: "peserta",

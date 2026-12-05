@@ -1,3 +1,5 @@
+import type { WalletHolder } from "../constants";
+
 export type TransactionTypeInput = "DEBET" | "KREDIT";
 
 export type TransactionItemInput = {
@@ -13,7 +15,7 @@ export type CreateTransactionInput = {
   transactionDate: string;
   division?: string;
   walletId?: string;
-  walletHolder?: "Muni" | "Riri";
+  walletHolder?: WalletHolder;
   memberId?: string | null;
   paymentType?: "HTM" | "RABES_1" | "RABES_2" | "RATEK" | "LAINNYA" | null;
   notes?: string | null;

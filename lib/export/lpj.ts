@@ -380,7 +380,7 @@ export async function buildLpjWorkbook(
   }
 
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "kamoe";
+  workbook.creator = "Kamoe";
   workbook.created = options.now ?? new Date();
 
   const walletInitialTotal = walletRows.reduce((sum, wallet) => sum + wallet.initialBalance, 0);

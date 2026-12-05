@@ -2,8 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
+import { StatusBadge } from "@/components/status-badge";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { Field, Input, Textarea } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
 import { todayInJakarta } from "@/lib/dates";
-import { formatRupiah } from "@/lib/format";
+import { formatDigits, formatRupiah } from "@/lib/format";
 
 type WalletBalance = {
   id: string;
@@ -15,23 +20,12 @@ type WalletBalance = {
 type Draft = {
   physical: string;
   bank: string;
-  notes: string;
 };
 
 type ApiResponse = {
   ok?: boolean;
   message?: string;
-  sessionId?: string;
-  wallets?: Record<
-    string,
-    {
-      systemBalance: number;
-      actualAmount: number;
-      difference: number;
-      adjustmentTransactionId?: string;
-    }
-  >;
-  adjustments?: { id: string; totalAmount: number }[];
+  issues?: { message: string }[];
 };
 
 function toAmount(value: string): number {
@@ -39,26 +33,80 @@ function toAmount(value: string): number {
   return Number(value);
 }
 
+function walletLabel(wallet: WalletBalance): string {
+  return `Kas ${wallet.holderName} (${wallet.channel.toLowerCase() === "cash" ? "tunai" : wallet.channel.toLowerCase()})`;
+}
+
+function emptyDrafts(wallets: WalletBalance[]): Record<string, Draft> {
+  return Object.fromEntries(
+    wallets.map((wallet) => [wallet.holderName, { physical: "", bank: "" }]),
+  );
+}
+
+function DifferenceBadge({ difference }: { difference: number }) {
+  if (difference === 0) {
+    return (
+      <StatusBadge tone="success" dot>
+        Pas
+      </StatusBadge>
+    );
+  }
+  if (difference > 0) {
+    return <StatusBadge tone="warning">Lebih {formatRupiah(difference)}</StatusBadge>;
+  }
+  return <StatusBadge tone="danger">Kurang {formatRupiah(Math.abs(difference))}</StatusBadge>;
+}
+
+function RupiahInput({
+  id,
+  value,
+  onChange,
+  label,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+}) {
+  return (
+    <Field label={label} htmlFor={id}>
+      <div className="relative">
+        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted">
+          Rp
+        </span>
+        <Input
+          id={id}
+          inputMode="numeric"
+          value={formatDigits(value)}
+          onChange={(event) => onChange(event.target.value.replace(/\D/g, ""))}
+          placeholder="0"
+          className="pl-9 text-right font-semibold tabular-nums"
+        />
+      </div>
+    </Field>
+  );
+}
+
 export function OpnameClient({ wallets }: { wallets: WalletBalance[] }) {
   const router = useRouter();
-  const [drafts, setDrafts] = useState<Record<string, Draft>>(() =>
-    Object.fromEntries(
-      wallets.map((wallet) => [wallet.holderName, { physical: "", bank: "", notes: "" }]),
-    ),
-  );
+  const { toast } = useToast();
+  const [drafts, setDrafts] = useState<Record<string, Draft>>(() => emptyDrafts(wallets));
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const [result, setResult] = useState<ApiResponse | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [reasonError, setReasonError] = useState<string | null>(null);
 
   const rows = useMemo(
     () =>
       wallets.map((wallet) => {
-        const draft = drafts[wallet.holderName] ?? { physical: "", bank: "", notes: "" };
+        const draft = drafts[wallet.holderName] ?? { physical: "", bank: "" };
+        const touched = draft.physical.trim() !== "" || draft.bank.trim() !== "";
         const actual = toAmount(draft.physical) + toAmount(draft.bank);
         return {
           wallet,
           draft,
+          touched,
           actual,
           difference: actual - wallet.balance,
         };
@@ -73,207 +121,209 @@ export function OpnameClient({ wallets }: { wallets: WalletBalance[] }) {
     }));
   }
 
-  async function handleSubmit(event: FormEvent) {
+  function handleReview(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
-    setMessage(null);
-    setResult(null);
+    setFormError(null);
+    setReasonError(null);
+
+    const incomplete = rows.some(
+      (row) => row.draft.physical.trim() === "" || row.draft.bank.trim() === "",
+    );
+    if (incomplete) {
+      setFormError("Isi uang tunai dan saldo rekening untuk setiap kantong.");
+      return;
+    }
+
+    const hasDifference = rows.some((row) => row.difference !== 0);
+    if (hasDifference && !reason.trim()) {
+      setReasonError("Alasan penyesuaian wajib diisi karena ada selisih.");
+      return;
+    }
+
+    setConfirmOpen(true);
+  }
+
+  async function handleConfirm() {
+    if (pending) return;
+    setPending(true);
+    setFormError(null);
 
     const payload = {
       transactionDate: todayInJakarta(),
       reason: reason.trim() || undefined,
-      wallets: {
-        Muni: {
-          physicalAmount: toAmount(drafts.Muni?.physical ?? ""),
-          bankAmount: toAmount(drafts.Muni?.bank ?? ""),
-          notes: drafts.Muni?.notes.trim() || undefined,
-        },
-        Riri: {
-          physicalAmount: toAmount(drafts.Riri?.physical ?? ""),
-          bankAmount: toAmount(drafts.Riri?.bank ?? ""),
-          notes: drafts.Riri?.notes.trim() || undefined,
-        },
-      },
+      wallets: Object.fromEntries(
+        rows.map((row) => [
+          row.wallet.holderName,
+          {
+            physicalAmount: toAmount(row.draft.physical),
+            bankAmount: toAmount(row.draft.bank),
+          },
+        ]),
+      ),
     };
 
-    setPending(true);
     try {
       const response = await fetch("/api/opname", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const body = (await response.json().catch(() => ({}))) as ApiResponse & {
-        issues?: { message: string }[];
-      };
+      const body = (await response.json().catch(() => ({}))) as ApiResponse;
 
       if (response.status === 401) {
         router.replace("/login?next=/opname");
         return;
       }
       if (!response.ok) {
-        throw new Error(body.issues?.[0]?.message ?? body.message ?? "Opname gagal disimpan.");
+        throw new Error(
+          body.issues?.[0]?.message ?? body.message ?? "Hasil cek kas gagal disimpan. Coba lagi.",
+        );
       }
 
-      setResult(body);
-      setMessage({
-        type: "success",
-        text:
-          body.adjustments && body.adjustments.length > 0
-            ? `${body.adjustments.length} transaksi ADJUSTMENT dibuat. Selisih dompet sekarang Rp0.`
-            : "Tidak ada selisih. Sesi opname tetap dicatat di audit log.",
-      });
+      toast("Hasil cek kas tersimpan.");
+      setConfirmOpen(false);
       setReason("");
-      setDrafts(
-        Object.fromEntries(
-          wallets.map((wallet) => [wallet.holderName, { physical: "", bank: "", notes: "" }]),
-        ),
-      );
+      setDrafts(emptyDrafts(wallets));
       router.refresh();
     } catch (error) {
-      setMessage({
-        type: "error",
-        text: error instanceof Error ? error.message : "Opname gagal disimpan.",
-      });
+      const text = error instanceof Error ? error.message : "Hasil cek kas gagal disimpan.";
+      setConfirmOpen(false);
+      setFormError(text);
+      toast(text, "error");
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        {rows.map(({ wallet, draft, actual, difference }) => (
-          <section key={wallet.id} className="rounded-2xl border border-zinc-200 bg-white p-5">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-semibold text-zinc-950">{wallet.holderName}</h2>
-                <p className="text-xs text-zinc-500">Dompet {wallet.channel}</p>
+    <>
+      <form onSubmit={handleReview} className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-3">
+          {rows.map(({ wallet, draft, touched, actual, difference }) => (
+            <section
+              key={wallet.id}
+              className="rounded-card border border-line bg-surface p-4 sm:p-5"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-lg font-semibold tracking-tight text-ink">
+                    {wallet.holderName}
+                  </h2>
+                  <p className="text-sm text-muted">{walletLabel(wallet)}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm text-muted">Saldo menurut aplikasi</p>
+                  <p className="font-semibold tabular-nums text-ink">
+                    {formatRupiah(wallet.balance)}
+                  </p>
+                </div>
               </div>
-              <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-medium text-zinc-600">
-                Sistem: <span className="tabular-nums">{formatRupiah(wallet.balance)}</span>
-              </span>
-            </div>
 
-            <div className="mt-4 grid gap-3">
-              <label className="text-xs font-medium text-zinc-600">
-                Saldo fisik (cash)
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
+              <div className="mt-4 space-y-3">
+                <RupiahInput
+                  id={`${wallet.id}-physical`}
+                  label="Uang tunai yang ada"
                   value={draft.physical}
-                  onChange={(event) => update(wallet.holderName, { physical: event.target.value })}
-                  placeholder="0"
-                  className="mt-1 w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-emerald-500 tabular-nums"
+                  onChange={(value) => update(wallet.holderName, { physical: value })}
                 />
-              </label>
-              <label className="text-xs font-medium text-zinc-600">
-                Saldo rekening aktual
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
+                <RupiahInput
+                  id={`${wallet.id}-bank`}
+                  label="Saldo rekening"
                   value={draft.bank}
-                  onChange={(event) => update(wallet.holderName, { bank: event.target.value })}
-                  placeholder="0"
-                  className="mt-1 w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-emerald-500 tabular-nums"
+                  onChange={(value) => update(wallet.holderName, { bank: value })}
                 />
-              </label>
-              <label className="text-xs font-medium text-zinc-600">
-                Catatan dompet (opsional)
-                <input
-                  value={draft.notes}
-                  onChange={(event) => update(wallet.holderName, { notes: event.target.value })}
-                  placeholder="Alasan spesifik dompet ini"
-                  className="mt-1 w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-emerald-500"
-                />
-              </label>
-            </div>
-
-            <div className="mt-4 space-y-1 border-t border-zinc-100 pt-3 text-xs">
-              <div className="flex justify-between text-zinc-500">
-                <span>Saldo aktual</span>
-                <span className="font-medium text-zinc-900 tabular-nums">
-                  {formatRupiah(actual)}
-                </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-zinc-500">Selisih</span>
-                <span
-                  className={`font-semibold tabular-nums ${
-                    difference === 0
-                      ? "text-emerald-600"
-                      : difference > 0
-                        ? "text-amber-700"
-                        : "text-red-600"
-                  }`}
-                >
-                  {formatRupiah(difference)}
-                </span>
+
+              <div className="mt-4 flex items-center justify-between gap-3 rounded-control bg-canvas px-3 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm text-muted">Total uang yang ada</p>
+                  <p className="text-xl font-semibold tabular-nums text-ink">
+                    {touched ? formatRupiah(actual) : "Belum diisi"}
+                  </p>
+                </div>
+                {touched ? <DifferenceBadge difference={difference} /> : null}
               </div>
-            </div>
-          </section>
-        ))}
-      </div>
-
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5">
-        <label className="text-xs font-medium text-zinc-600">
-          Alasan opname (dipakai bila catatan dompet kosong)
-          <textarea
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            rows={3}
-            placeholder="Contoh: Rekonsiliasi kas akhir kegiatan"
-            className="mt-1 w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-emerald-500"
-          />
-        </label>
-
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs leading-5 text-zinc-500">
-            Satu sesi menghasilkan 1 log OPNAME_SESSION. Setiap dompet berselisih menghasilkan 1
-            ADJUSTMENT + 1 log TRANSACTION.
-          </p>
-          <button
-            type="submit"
-            disabled={pending}
-            className="rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50"
-          >
-            {pending ? "Menyimpan…" : "Simpan opname"}
-          </button>
+            </section>
+          ))}
         </div>
-      </section>
 
-      {message ? (
-        <p
-          className={`rounded-lg px-3 py-2 text-xs ${
-            message.type === "success" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
-          }`}
-        >
-          {message.text}
-        </p>
-      ) : null}
+        <section className="rounded-card border border-line bg-surface p-4 sm:p-5">
+          <Field
+            label="Alasan penyesuaian"
+            htmlFor="opname-reason"
+            error={reasonError}
+            hint="Wajib diisi jika ada selisih. Contoh: uang tunai kurang karena biaya tak tercatat."
+          >
+            <Textarea
+              id="opname-reason"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              rows={3}
+              placeholder="Tulis alasan selisih"
+            />
+          </Field>
 
-      {result?.wallets ? (
-        <section className="rounded-2xl border border-zinc-200 bg-white p-5">
-          <h2 className="text-sm font-semibold text-zinc-950">Ringkasan sesi opname</h2>
-          <p className="mt-1 text-xs text-zinc-500">ID sesi: {result.sessionId}</p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {Object.entries(result.wallets).map(([holder, summary]) => (
-              <div key={holder} className="rounded-xl bg-zinc-50 px-4 py-3 text-xs">
-                <p className="font-semibold text-zinc-900">{holder}</p>
-                <p className="mt-1 text-zinc-500">
-                  Sistem {formatRupiah(summary.systemBalance)} → aktual{" "}
-                  {formatRupiah(summary.actualAmount)}
-                </p>
-                <p className="mt-1 font-medium text-zinc-900 tabular-nums">
-                  Selisih {formatRupiah(summary.difference)}
-                </p>
-              </div>
-            ))}
+          {formError ? (
+            <p
+              role="alert"
+              className="mt-3 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger"
+            >
+              {formError}
+            </p>
+          ) : null}
+
+          <div className="mt-4 flex justify-end">
+            <Button type="submit" disabled={pending}>
+              Simpan hasil cek kas
+            </Button>
           </div>
         </section>
-      ) : null}
-    </form>
+      </form>
+
+      <Dialog
+        open={confirmOpen}
+        onClose={() => {
+          if (!pending) setConfirmOpen(false);
+        }}
+        title="Simpan hasil cek kas?"
+        description="Periksa selisih tiap pemegang kas sebelum menyimpan."
+        variant="sheet"
+        dismissible={!pending}
+        footer={
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button variant="secondary" onClick={() => setConfirmOpen(false)} disabled={pending}>
+              Batal
+            </Button>
+            <Button onClick={handleConfirm} disabled={pending}>
+              {pending ? "Menyimpan…" : "Simpan hasil cek kas"}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          {rows.map((row) => (
+            <div
+              key={row.wallet.id}
+              className="rounded-control border border-line bg-canvas px-3 py-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-medium text-ink">{row.wallet.holderName}</p>
+                <DifferenceBadge difference={row.difference} />
+              </div>
+              <div className="mt-1 flex items-center justify-between gap-2 text-sm text-muted">
+                <span>Saldo menurut aplikasi</span>
+                <span className="tabular-nums">{formatRupiah(row.wallet.balance)}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-sm text-muted">
+                <span>Total uang yang ada</span>
+                <span className="tabular-nums">{formatRupiah(row.actual)}</span>
+              </div>
+            </div>
+          ))}
+          <p className="text-sm text-muted">Pemeriksaan ini tercatat di riwayat.</p>
+        </div>
+      </Dialog>
+    </>
   );
 }

@@ -2,8 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { LogOut } from "lucide-react";
+import { buttonStyles } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-export function LogoutButton() {
+export function LogoutAction({ className }: { className?: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
 
@@ -23,8 +26,12 @@ export function LogoutButton() {
       type="button"
       onClick={handleLogout}
       disabled={pending}
-      className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:text-zinc-900 disabled:opacity-50"
+      className={cn(
+        buttonStyles({ variant: "ghost", className: "w-full justify-start" }),
+        className,
+      )}
     >
+      <LogOut className="size-[18px]" aria-hidden />
       {pending ? "Keluar…" : "Keluar"}
     </button>
   );

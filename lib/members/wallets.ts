@@ -14,12 +14,16 @@ export async function resolveWallet(executor: DbExecutor, input: WalletInput): P
     throw new MemberError(
       400,
       "WALLET_REQUIRED",
-      "Pilih dompet Muni atau Riri sebelum menyimpan pembayaran.",
+      "Pilih kantong kas sebelum menyimpan pembayaran.",
     );
   }
 
   if (input.walletHolder && !WALLET_HOLDERS.includes(input.walletHolder)) {
-    throw new MemberError(400, "INVALID_WALLET", "Dompet harus salah satu dari Muni atau Riri.");
+    throw new MemberError(
+      400,
+      "INVALID_WALLET",
+      "Kantong kas tidak dikenali. Pilih salah satu kantong yang tersedia.",
+    );
   }
 
   const [wallet] = input.walletId
@@ -31,7 +35,11 @@ export async function resolveWallet(executor: DbExecutor, input: WalletInput): P
         .limit(1);
 
   if (!wallet) {
-    throw new MemberError(400, "INVALID_WALLET", "Dompet yang dipilih tidak ditemukan.");
+    throw new MemberError(400, "INVALID_WALLET", "Kantong kas yang dipilih tidak ditemukan.");
+  }
+
+  if (!wallet.isActive) {
+    throw new MemberError(400, "INACTIVE_WALLET", "Kantong kas yang dipilih sedang tidak aktif.");
   }
 
   return wallet;

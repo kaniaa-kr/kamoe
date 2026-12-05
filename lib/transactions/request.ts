@@ -107,7 +107,7 @@ function refineTransaction(
     ctx.addIssue({
       code: "custom",
       path: ["walletId"],
-      message: "Pilih dompet Muni atau Riri.",
+      message: "Pilih kantong kas.",
     });
   }
   if (value.type === "KREDIT" && !value.division) {

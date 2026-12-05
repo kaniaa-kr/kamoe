@@ -123,7 +123,7 @@ export const htmRequestSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["walletId"],
-        message: "Pilih dompet Muni atau Riri.",
+        message: "Pilih kantong kas.",
       });
     }
 
@@ -152,7 +152,7 @@ export const iuranRequestSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["walletId"],
-        message: "Pilih dompet Muni atau Riri untuk mencatat iuran.",
+        message: "Pilih kantong kas untuk mencatat iuran.",
       });
     }
   });

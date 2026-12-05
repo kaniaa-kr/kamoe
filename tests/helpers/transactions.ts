@@ -1,8 +1,10 @@
 import { and, eq } from "drizzle-orm";
+import type { WalletHolder } from "../../lib/constants";
 import {
   budgetItems,
   transactionItems,
   transactions,
+  walletTransfers,
   wallets,
   type BudgetItem,
   type Transaction,
@@ -13,7 +15,7 @@ import { getWallet } from "./members";
 export type TransactionInsert = typeof transactions.$inferInsert;
 export type TransactionItemInsert = typeof transactionItems.$inferInsert;
 
-export async function setWalletBalance(holderName: "Muni" | "Riri", amount: number) {
+export async function setWalletBalance(holderName: WalletHolder, amount: number) {
   const db = getTestDb();
   const wallet = await getWallet(holderName);
   await db.update(wallets).set({ initialBalance: amount }).where(eq(wallets.id, wallet.id));
@@ -71,19 +73,29 @@ export async function insertTransactionWithItems(
   return { transaction, items: itemRows };
 }
 
-export async function walletSystemBalance(holderName: "Muni" | "Riri"): Promise<number> {
+export async function walletSystemBalance(holderName: WalletHolder): Promise<number> {
   const db = getTestDb();
   const wallet = await getWallet(holderName);
-  const rows = await db
-    .select()
-    .from(transactions)
-    .where(and(eq(transactions.walletId, wallet.id), eq(transactions.isDeleted, false)));
+  const [rows, transferRows] = await Promise.all([
+    db
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.walletId, wallet.id), eq(transactions.isDeleted, false))),
+    db.select().from(walletTransfers).where(eq(walletTransfers.isDeleted, false)),
+  ]);
 
-  return rows.reduce((sum, transaction) => {
+  const afterTx = rows.reduce((sum, transaction) => {
     if (transaction.type === "DEBET") return sum + transaction.totalAmount;
     if (transaction.type === "KREDIT") return sum - transaction.totalAmount;
     return sum + transaction.totalAmount;
   }, wallet.initialBalance);
+
+  return transferRows.reduce((sum, transfer) => {
+    let next = sum;
+    if (transfer.toWalletId === wallet.id) next += transfer.amount;
+    if (transfer.fromWalletId === wallet.id) next -= transfer.amount;
+    return next;
+  }, afterTx);
 }
 
 export function transactionRouteContext(id: string) {

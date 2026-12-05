@@ -58,7 +58,7 @@ describe("AT-08 — ekspor LPJ Excel", () => {
   });
 
   async function seedLpjData() {
-    const muni = await setWalletBalance("Muni", 2_000_000);
+    const muni = await setWalletBalance("Muni (Tunai)", 2_000_000);
     await setWalletBalance("Riri", 51_400);
 
     const panitia = await insertMember({

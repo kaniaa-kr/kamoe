@@ -21,7 +21,7 @@ describe("AT-04 — transaksi KREDIT multi-item & retry kuitansi", () => {
   });
 
   async function seedExistingNota() {
-    const muni = await getWallet("Muni");
+    const muni = await getWallet("Muni (Tunai)");
     await insertTransactionWithItems(
       {
         transactionDate: "2026-12-01",
@@ -157,7 +157,7 @@ describe("AT-04 — transaksi KREDIT multi-item & retry kuitansi", () => {
   });
 
   it("mendukung toggle nomor nota manual dan DEBET multi-item", async () => {
-    const muni = await getWallet("Muni");
+    const muni = await getWallet("Muni (Tunai)");
     const cookie = await validSessionCookie();
 
     const manualResponse = await transactionsRoute(
@@ -215,7 +215,7 @@ describe("AT-04 — transaksi KREDIT multi-item & retry kuitansi", () => {
   });
 
   it("menolak qty tidak positif, unit_price negatif, dan bidang tidak valid", async () => {
-    const muni = await getWallet("Muni");
+    const muni = await getWallet("Muni (Tunai)");
     const cookie = await validSessionCookie();
     const base = {
       type: "KREDIT",

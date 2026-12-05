@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { DEFAULT_WALLET_CHANNEL, WALLET_HOLDERS } from "../constants";
+import { WALLET_DEFINITIONS } from "../constants";
 import { closeDb, getDb, type Db } from "./index";
 import { appSettings, wallets } from "./schema";
 
@@ -16,18 +16,23 @@ export async function seedAppSettings(db: Db): Promise<void> {
 }
 
 export async function ensureDefaultWallets(db: Db): Promise<void> {
-  for (const holderName of WALLET_HOLDERS) {
+  for (const definition of WALLET_DEFINITIONS) {
     const existing = await db
       .select({ id: wallets.id })
       .from(wallets)
-      .where(eq(wallets.holderName, holderName))
+      .where(eq(wallets.holderName, definition.holderName))
       .limit(1);
     if (existing.length === 0) {
-      await db.insert(wallets).values({
-        holderName,
-        channel: DEFAULT_WALLET_CHANNEL,
-        initialBalance: 0,
-      });
+      await db
+        .insert(wallets)
+        .values({
+          ...(definition.id ? { id: definition.id } : {}),
+          holderName: definition.holderName,
+          channel: definition.channel,
+          initialBalance: 0,
+          isActive: true,
+        })
+        .onConflictDoNothing();
     }
   }
 }

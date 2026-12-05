@@ -22,7 +22,8 @@ describe("AT-03 — opname kas per dompet dengan selisih", () => {
 
   it("membuat dua ADJUSTMENT terpisah dan mencatat audit sesi + transaksi", async () => {
     const db = getTestDb();
-    const muni = await setWalletBalance("Muni", 2_000_000);
+    const muni = await setWalletBalance("Muni (Tunai)", 2_000_000);
+    await setWalletBalance("Muni (DANA)", 0);
     const riri = await setWalletBalance("Riri", 1_896_900);
     const cookie = await validSessionCookie();
 
@@ -33,7 +34,8 @@ describe("AT-03 — opname kas per dompet dengan selisih", () => {
           transactionDate: "2026-12-10",
           reason: "Rekonsiliasi kas akhir kegiatan",
           wallets: {
-            Muni: { physicalAmount: 2_050_000, bankAmount: 0 },
+            "Muni (Tunai)": { physicalAmount: 2_050_000, bankAmount: 0 },
+            "Muni (DANA)": { physicalAmount: 0, bankAmount: 0 },
             Riri: { physicalAmount: 1_866_900, bankAmount: 0 },
           },
         },
@@ -45,10 +47,15 @@ describe("AT-03 — opname kas per dompet dengan selisih", () => {
     expect(response.status).toBe(200);
     expect(body.ok).toBe(true);
     expect(typeof body.sessionId).toBe("string");
-    expect(body.wallets.Muni).toMatchObject({
+    expect(body.wallets["Muni (Tunai)"]).toMatchObject({
       systemBalance: 2_000_000,
       actualAmount: 2_050_000,
       difference: 50_000,
+    });
+    expect(body.wallets["Muni (DANA)"]).toMatchObject({
+      systemBalance: 0,
+      actualAmount: 0,
+      difference: 0,
     });
     expect(body.wallets.Riri).toMatchObject({
       systemBalance: 1_896_900,
@@ -74,7 +81,7 @@ describe("AT-03 — opname kas per dompet dengan selisih", () => {
       memberId: null,
       paymentType: null,
       totalAmount: 50_000,
-      notes: "[Muni] Rekonsiliasi kas akhir kegiatan",
+      notes: "[Muni (Tunai)] Rekonsiliasi kas akhir kegiatan",
       transactionDate: "2026-12-10",
       eventDay: "Pra-Acara",
     });
@@ -99,7 +106,7 @@ describe("AT-03 — opname kas per dompet dengan selisih", () => {
       unit: "Penyesuaian",
       unitPrice: 50_000,
       subtotal: 50_000,
-      description: "Penyesuaian Opname: [Muni] Rekonsiliasi kas akhir kegiatan",
+      description: "Penyesuaian Opname: [Muni (Tunai)] Rekonsiliasi kas akhir kegiatan",
     });
 
     const logs = await db.select().from(auditLogs).where(eq(auditLogs.source, "OPNAME"));
@@ -111,7 +118,8 @@ describe("AT-03 — opname kas per dompet dengan selisih", () => {
     expect(sessionLogs[0].action).toBe("OPNAME");
     expect(sessionLogs[0].payload).toMatchObject({
       wallets: {
-        Muni: { difference: 50_000 },
+        "Muni (Tunai)": { difference: 50_000 },
+        "Muni (DANA)": { difference: 0 },
         Riri: { difference: -30_000 },
       },
     });
@@ -122,12 +130,14 @@ describe("AT-03 — opname kas per dompet dengan selisih", () => {
     );
     expect(transactionLogs.every((log) => log.action === "CREATE")).toBe(true);
 
-    expect(await walletSystemBalance("Muni")).toBe(2_050_000);
+    expect(await walletSystemBalance("Muni (Tunai)")).toBe(2_050_000);
+    expect(await walletSystemBalance("Muni (DANA)")).toBe(0);
     expect(await walletSystemBalance("Riri")).toBe(1_866_900);
   });
 
   it("menolak opname dengan selisih tanpa alasan", async () => {
-    await setWalletBalance("Muni", 1_000_000);
+    await setWalletBalance("Muni (Tunai)", 1_000_000);
+    await setWalletBalance("Muni (DANA)", 0);
     await setWalletBalance("Riri", 1_000_000);
     const cookie = await validSessionCookie();
 
@@ -136,7 +146,8 @@ describe("AT-03 — opname kas per dompet dengan selisih", () => {
         "http://localhost/api/opname",
         {
           wallets: {
-            Muni: { physicalAmount: 1_010_000, bankAmount: 0 },
+            "Muni (Tunai)": { physicalAmount: 1_010_000, bankAmount: 0 },
+            "Muni (DANA)": { physicalAmount: 0, bankAmount: 0 },
             Riri: { physicalAmount: 1_000_000, bankAmount: 0 },
           },
         },

@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import type { WalletHolder } from "../../lib/constants";
 import { auditLogs, members, transactions, wallets } from "../../lib/db/schema";
 import { getTestDb } from "./db";
 
@@ -21,7 +22,7 @@ export async function insertMember(overrides: Partial<MemberInsert> = {}) {
   return member;
 }
 
-export async function getWallet(holderName: "Muni" | "Riri") {
+export async function getWallet(holderName: WalletHolder) {
   const db = getTestDb();
   const [wallet] = await db
     .select()

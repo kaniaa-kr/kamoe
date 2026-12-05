@@ -4,12 +4,12 @@
 
 ## Identitas Produk
 
-- **Nama Kerja:** `kamoe` (seluruhnya huruf kecil).
-- **Tagline Wajib:** `kamoe — Kas Moeni PARTISI 2026`.
-- **Konstanta Global:** Definisikan `export const APP_NAME = 'kamoe'` di `lib/constants.ts`.
-- **Aturan UI Copy:** `kamoe` adalah nama aplikasi dan **tidak pernah** dipakai sebagai kata ganti orang kedua ("kamu").
-  - **Contoh Benar:** `"Dashboard kamoe"`, `"Saldo kamoe"`, `"Ekspor LPJ kamoe"`.
-  - **Contoh Salah:** `"kamoe belum opname"`.
+- **Nama Kerja:** `Kamoe` (K kapital, sesuai `APP_NAME`).
+- **Tagline Wajib:** `Kamoe — Kas Moeni PARTISI 2026`.
+- **Konstanta Global:** Definisikan `export const APP_NAME = 'Kamoe'` di `lib/constants.ts`.
+- **Aturan UI Copy:** `Kamoe` adalah nama aplikasi (selalu diambil dari konstanta `APP_NAME`) dan **tidak pernah** dipakai sebagai kata ganti orang kedua ("kamu").
+  - **Contoh Benar:** `"Dashboard Kamoe"`, `"Saldo Kamoe"`, `"Ekspor LPJ Kamoe"`.
+  - **Contoh Salah:** `"Kamoe belum opname"`.
 
 ## Tech Stack
 
@@ -23,15 +23,15 @@
 
 ## Source of Truth
 
-- `docs/PRD.md` v6.0 adalah **kontrak eksekusi**, bukan sekadar referensi.
+- `docs/PRD.md` v6.1 adalah **kontrak eksekusi**, bukan sekadar referensi.
 - Jika ditemukan ambiguitas spesifikasi: **berhenti dan tanya**, dilarang berasumsi.
 - Jika terjadi konflik antara PRD dengan instruksi pengguna di sesi percakapan: **PRD menang**, kecuali pengguna menyatakan revisi PRD secara eksplisit.
 - Skema database pada **PRD Bagian 5 bersifat final**. Segala perubahan skema wajib mendapatkan persetujuan eksplisit dan diikuti pembaruan dokumen ke versi PRD baru.
-- **Dilarang** menambahkan fitur, halaman, atau _endpoint_ di luar ruang lingkup (_In-Scope_) PRD v6.0.
+- **Dilarang** menambahkan fitur, halaman, atau _endpoint_ di luar ruang lingkup (_In-Scope_) PRD v6.1.
 
 ## Aturan Implementasi Wajib
 
-1. **Soft-Delete Only:** Seluruh penghapusan transaksi pada `transactions` wajib menggunakan `is_deleted = TRUE` disertai pencatatan ke `audit_logs`. Dilarang keras menjalankan SQL `DELETE` pada `transactions`. Untuk `members` dan `budget_items` (yang tidak memiliki kolom `is_deleted` di PRD v6.0), penghapusan **diblokir di layer aplikasi** dan setiap upaya penghapusan dicatat ke `audit_logs`.
+1. **Soft-Delete Only:** Seluruh penghapusan transaksi pada `transactions` dan pemindahan saldo pada `wallet_transfers` wajib menggunakan `is_deleted = TRUE` disertai pencatatan ke `audit_logs`. Dilarang keras menjalankan SQL `DELETE` pada `transactions` maupun `wallet_transfers`. Untuk `members` dan `budget_items` (yang tidak memiliki kolom `is_deleted` di PRD v6.1), penghapusan **diblokir di layer aplikasi** dan setiap upaya penghapusan dicatat ke `audit_logs`.
 2. **No Hardcode:** Nilai `active_phase_code`, `htm_amount`, dan `iuran_amount` wajib dibaca secara dinamis dari tabel `app_settings`. Tanggal kegiatan **12–14 Desember 2026** wajib didefinisikan sebagai konstanta terpusat di `lib/constants.ts` dan didokumentasikan dengan jelas.
 3. **No Swallowed Errors:** Setiap kegagalan API wajib mengembalikan kode status HTTP sesuai PRD (`400`, `409`, `422`) beserta pesan kesalahan yang _actionable_. Dilarang menggunakan blok `catch` kosong.
 4. **Validasi & Kalkulasi Server-Side:** Seluruh perhitungan `subtotal`, `total_amount`, `Sisa Pagu`, dan saldo dompet (`wallets`) wajib dihitung di sisi server; nilai kalkulasi dari _client_ tidak pernah dipercaya.
@@ -60,8 +60,8 @@
   - `app/` — _Routes_, halaman UI, dan _API route handlers_ Next.js App Router.
   - `lib/` — Konstanta (`constants.ts`), koneksi & skema Drizzle (`db/`), modul autentikasi (`auth/`), layanan bisnis, dan skema validasi Zod.
   - `components/` — Komponen antarmuka pengguna (`ui/`).
-  - `tests/` — Berkas pengujian otomatis (`at-01.test.ts` s.d. `at-11.test.ts`).
-  - `docs/` — Dokumen kontrak (`PRD.md` v6.0) dan _fixture_ Excel asli (`PEMBUKUAN PARTISI 2026 .xlsx`).
+  - `tests/` — Berkas pengujian otomatis (`at-01.test.ts` s.d. `at-16.test.ts`).
+  - `docs/` — Dokumen kontrak (`PRD.md` v6.1) dan _fixture_ Excel asli (`PEMBUKUAN PARTISI 2026 .xlsx`).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

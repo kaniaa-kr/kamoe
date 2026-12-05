@@ -2,6 +2,8 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input, Label } from "@/components/ui/field";
 
 type LoginResponse = {
   ok?: boolean;
@@ -39,7 +41,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
       const body = (await response.json().catch(() => ({}))) as LoginResponse;
 
       if (!response.ok) {
-        setError(body.message ?? "PIN tidak dapat diverifikasi. Silakan coba lagi.");
+        setError(body.message ?? "PIN belum benar. Periksa lalu coba lagi.");
         return;
       }
 
@@ -55,12 +57,10 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm"
+      className="rounded-card border border-line bg-surface p-5 shadow-sm"
     >
-      <label htmlFor="pin" className="block text-sm font-medium text-zinc-700">
-        PIN
-      </label>
-      <input
+      <Label htmlFor="pin">PIN 6 digit</Label>
+      <Input
         id="pin"
         name="pin"
         type="password"
@@ -74,23 +74,19 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
         onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 6))}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? "pin-error" : undefined}
-        className="mt-2 w-full rounded-xl border border-zinc-300 bg-zinc-50 px-4 py-3 text-center font-mono text-2xl tracking-[0.5em] tabular-nums text-zinc-950 outline-none transition focus:border-zinc-900 focus:bg-white focus:ring-2 focus:ring-zinc-900/10"
+        className="mt-2 text-center text-2xl tracking-[0.5em] tabular-nums"
         placeholder="••••••"
       />
 
       {error ? (
-        <p id="pin-error" role="alert" className="mt-3 text-sm leading-5 text-red-600">
+        <p id="pin-error" role="alert" className="mt-3 text-sm leading-5 text-danger">
           {error}
         </p>
       ) : null}
 
-      <button
-        type="submit"
-        disabled={submitting || !isPinComplete}
-        className="mt-5 w-full rounded-xl bg-zinc-950 px-4 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
-      >
+      <Button type="submit" disabled={submitting || !isPinComplete} className="mt-5 w-full">
         {submitting ? "Memeriksa…" : "Masuk"}
-      </button>
+      </Button>
     </form>
   );
 }

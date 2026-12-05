@@ -52,7 +52,11 @@ describe("AT-02 — impor ulang dengan transaksi MANUAL tertaut pagu", () => {
 
     const db = getTestDb();
     const [budgetItem] = await db.select().from(budgetItems).limit(1);
-    const [muni] = await db.select().from(wallets).where(eq(wallets.holderName, "Muni")).limit(1);
+    const [muni] = await db
+      .select()
+      .from(wallets)
+      .where(eq(wallets.holderName, "Muni (Tunai)"))
+      .limit(1);
     expect(budgetItem).toBeDefined();
     expect(muni).toBeDefined();
 

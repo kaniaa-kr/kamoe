@@ -27,7 +27,8 @@ export const opnameRequestSchema = z.object({
   transactionDate: isoDate.optional(),
   reason: z.string().trim().max(1000).optional(),
   wallets: z.object({
-    Muni: walletSchema,
+    "Muni (Tunai)": walletSchema,
+    "Muni (DANA)": walletSchema,
     Riri: walletSchema,
   }),
 });

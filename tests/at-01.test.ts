@@ -84,10 +84,17 @@ describe("AT-01 — impor file Excel kanonik", () => {
     expect(new Set(budgetRows.map((row) => row.division)).size).toBe(6);
     expect(budgetRows.every((row) => DIVISIONS.includes(row.division as never))).toBe(true);
 
-    const muni = walletRows.find((row) => row.holderName === "Muni");
+    const muni = walletRows.find((row) => row.holderName === "Muni (Tunai)");
+    const muniDana = walletRows.find((row) => row.holderName === "Muni (DANA)");
     const riri = walletRows.find((row) => row.holderName === "Riri");
+    expect(walletRows).toHaveLength(3);
     expect(muni?.initialBalance).toBe(2_051_400);
+    expect(muni?.isActive).toBe(true);
+    expect(muniDana?.initialBalance).toBe(0);
+    expect(muniDana?.channel).toBe("DANA");
+    expect(muniDana?.isActive).toBe(true);
     expect(riri?.initialBalance).toBe(0);
+    expect(riri?.isActive).toBe(true);
     expect(walletRows.reduce((sum, row) => sum + row.initialBalance, 0)).toBe(2_051_400);
 
     const debet = transactionRows.filter((row) => row.type === "DEBET");

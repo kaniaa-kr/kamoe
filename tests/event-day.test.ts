@@ -3,8 +3,8 @@ import { APP_NAME, APP_TAGLINE, DIVISIONS, mapEventDay } from "../lib/constants"
 
 describe("konstanta dan pemetaan event_day", () => {
   it("menggunakan nama aplikasi dan tagline yang benar", () => {
-    expect(APP_NAME).toBe("kamoe");
-    expect(APP_TAGLINE).toBe("kamoe — Kas Moeni PARTISI 2026");
+    expect(APP_NAME).toBe("Kamoe");
+    expect(APP_TAGLINE).toBe("Kamoe — Kas Moeni PARTISI 2026");
   });
 
   it("mendefinisikan tepat 8 bidang", () => {

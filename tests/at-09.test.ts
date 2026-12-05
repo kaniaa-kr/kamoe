@@ -28,7 +28,7 @@ describe("AT-09 — soft-delete transaksi KREDIT tanpa renumbering", () => {
 
   it("mempertahankan nomor lama dan melanjutkan MAX + 1", async () => {
     const db = getTestDb();
-    const muni = await getWallet("Muni");
+    const muni = await getWallet("Muni (Tunai)");
     const cookie = await validSessionCookie();
 
     const { transaction: first } = await insertTransactionWithItems(
@@ -98,7 +98,7 @@ describe("AT-09 — soft-delete transaksi KREDIT tanpa renumbering", () => {
   });
 
   it("menolak perubahan receipt_code dan updated_at yang basi", async () => {
-    const muni = await getWallet("Muni");
+    const muni = await getWallet("Muni (Tunai)");
     const cookie = await validSessionCookie();
 
     const createResponse = await transactionsRoute(
@@ -161,7 +161,7 @@ describe("AT-09 — soft-delete transaksi KREDIT tanpa renumbering", () => {
   });
 
   it("tidak men-generate kode untuk KREDIT impor ber-receipt_code NULL saat diedit", async () => {
-    const muni = await getWallet("Muni");
+    const muni = await getWallet("Muni (Tunai)");
     const cookie = await validSessionCookie();
     const { transaction: imported } = await insertTransactionWithItems(
       {

@@ -28,7 +28,7 @@ describe("AT-07 — toggle iuran rapat (RABES_1)", () => {
 
   it("mengaktifkan toggle dengan transaksi DEBET sebesar iuran_amount", async () => {
     const db = getTestDb();
-    const muni = await getWallet("Muni");
+    const muni = await getWallet("Muni (Tunai)");
     const member = await insertMember({
       name: "Panitia AT-07",
       role: "panitia",
@@ -97,7 +97,7 @@ describe("AT-07 — toggle iuran rapat (RABES_1)", () => {
 
   it("menonaktifkan toggle melakukan soft-delete dan mengembalikan cache", async () => {
     const db = getTestDb();
-    const muni = await getWallet("Muni");
+    const muni = await getWallet("Muni (Tunai)");
     const member = await insertMember({
       name: "Panitia AT-07 Nonaktif",
       role: "panitia",

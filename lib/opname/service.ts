@@ -1,9 +1,9 @@
-import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "../db";
 import type { DbExecutor } from "../db/executor";
-import { auditLogs, transactionItems, transactions, wallets, type Transaction } from "../db/schema";
+import { auditLogs, transactionItems, transactions, type Transaction } from "../db/schema";
 import { MANUAL_SOURCE, WALLET_HOLDERS, mapEventDay, type WalletHolder } from "../constants";
 import { todayInJakarta } from "../dates";
+import { getWalletBalances } from "../wallets/balance";
 import { OpnameError } from "./errors";
 import type { OpnameRequest } from "./request";
 
@@ -28,40 +28,13 @@ export type OpnameResult = {
 async function walletBalances(
   executor: DbExecutor,
 ): Promise<Map<string, { holderName: string; balance: number }>> {
-  const walletRows = await executor
-    .select()
-    .from(wallets)
-    .where(inArray(wallets.holderName, [...WALLET_HOLDERS]));
-
-  const result = new Map<string, { holderName: string; balance: number }>();
-  for (const wallet of walletRows) {
-    result.set(wallet.id, { holderName: wallet.holderName, balance: wallet.initialBalance });
-  }
-
-  if (walletRows.length === 0) return result;
-
-  const transactionRows = await executor
-    .select()
-    .from(transactions)
-    .where(
-      and(
-        eq(transactions.isDeleted, false),
-        inArray(
-          transactions.walletId,
-          walletRows.map((wallet) => wallet.id),
-        ),
-      ),
-    );
-
-  for (const transaction of transactionRows) {
-    const entry = result.get(transaction.walletId);
-    if (!entry) continue;
-    if (transaction.type === "DEBET") entry.balance += transaction.totalAmount;
-    else if (transaction.type === "KREDIT") entry.balance -= transaction.totalAmount;
-    else entry.balance += transaction.totalAmount;
-  }
-
-  return result;
+  const walletRows = await getWalletBalances(executor);
+  return new Map(
+    walletRows.map((wallet) => [
+      wallet.id,
+      { holderName: wallet.holderName, balance: wallet.balance },
+    ]),
+  );
 }
 
 export async function runOpname(db: Db, input: OpnameRequest): Promise<OpnameResult> {
@@ -178,10 +151,7 @@ export async function runOpname(db: Db, input: OpnameRequest): Promise<OpnameRes
       payload: {
         transactionDate,
         reason: input.reason ?? null,
-        wallets: {
-          Muni: summaries.Muni,
-          Riri: summaries.Riri,
-        },
+        wallets: summaries,
         adjustmentTransactionIds: adjustments.map((adjustment) => adjustment.id),
       },
     });

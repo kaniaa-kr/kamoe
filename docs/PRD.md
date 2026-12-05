@@ -1,9 +1,10 @@
-# Product Requirements Document (PRD) — v6.0 (Sealed — Final)
+# Product Requirements Document (PRD) — v6.1 (Sealed — Final)
 
-> **Revisi rev1 (4 Desember 2026):** Nama kerja menjadi `kamoe`; angka impor file kanonik dikoreksi menjadi **2 transaksi `DEBET`** dan **13 baris item `KREDIT` dalam 11 header**; aturan duplikat `KUITANSI` ditetapkan berbasis grup nota. Skema Bagian 5 tidak berubah.
+> **Revisi v6.1 (5 Desember 2026):** Pemecahan 3 kantong (`Muni (Tunai)`, `Muni (DANA)`, `Riri`), penambahan kolom `wallets.is_active`, penambahan tabel `wallet_transfers` untuk fitur Pindah Saldo / Top Up, perluasan aturan konflik impor ulang `409` ke transaksi `MANUAL` tertaut `member_id` (beserta audit `IMPORT_BATCH` / `CONFLICT`), penambahan AT-12 s.d. AT-16, serta rencana grafik dashboard (Tahap 3).
+> **Revisi rev1 (4 Desember 2026):** Nama kerja menjadi `Kamoe`; angka impor file kanonik dikoreksi menjadi **2 transaksi `DEBET`** dan **13 baris item `KREDIT` dalam 11 header**; aturan duplikat `KUITANSI` ditetapkan berbasis grup nota.
 
 **Nama Produk:** KasPARTISI (Sistem Manajemen Keuangan Kepanitiaan PARTISI 2026)
-**Nama Kerja:** kamoe — Kas Moeni PARTISI 2026
+**Nama Kerja:** Kamoe — Kas Moeni PARTISI 2026
 **Target Pengguna:** Bendahara Pelaksana (Single-User / Internal Treasurer Tool)
 **Fokus Fase:** Outbound + PMKM 2026 (Pelaksanaan 3 Hari: 12–14 Desember 2026)
 
@@ -23,9 +24,9 @@ Pengelolaan keuangan kepanitiaan PARTISI 2026 saat ini bertumpu pada workbook `P
 
 Membangun aplikasi web _mobile-first_ yang menggantikan pencatatan manual Excel selama fase Outbound + PMKM hingga penyusunan LPJ fase tersebut.
 
-- **Zero Re-Entry & Impor Terverifikasi:** Impor `PEMBUKUAN PARTISI 2026 .xlsx` lulus seluruh 11 skenario _Acceptance Test Suite_ (Bagian 6), menghasilkan **56 panitia**, **86 peserta**, **8 bidang** dengan total pagu Dana Aman **Rp2.599.800**, saldo pembuka **Rp2.051.400**, dan saldo berjalan pasca-impor **Rp3.896.900**.
+- **Zero Re-Entry & Impor Terverifikasi:** Impor `PEMBUKUAN PARTISI 2026 .xlsx` lulus seluruh 16 skenario _Acceptance Test Suite_ (Bagian 6), menghasilkan **56 panitia**, **86 peserta**, **8 bidang** dengan total pagu Dana Aman **Rp2.599.800**, saldo pembuka **Rp2.051.400**, dan saldo berjalan pasca-impor **Rp3.896.900**.
 - **Kecepatan Input Lapangan:** Mencatat transaksi baru atau pelunasan anggota memakan waktu di bawah 15 detik.
-- **Akurasi & Rekonsiliasi Kas per Dompet:** Saldo sistem dapat direkonsiliasi terpisah untuk dompet **Muni** dan **Riri** dengan selisih `Rp 0` setelah penyesuaian opname.
+- **Akurasi & Rekonsiliasi Kas per Dompet:** Saldo sistem dapat direkonsiliasi terpisah untuk ketiga kantong dompet (**`Muni (Tunai)`**, **`Muni (DANA)`**, dan **`Riri`**) dengan selisih `Rp 0` setelah penyesuaian opname.
 - **LPJ Siap Ekspor:** Menghasilkan file `.xlsx` dengan struktur kolom, baris penyesuaian, dan ringkasan yang sesuai dengan standar pembukuan PARTISI 2026.
 
 ---
@@ -35,7 +36,7 @@ Membangun aplikasi web _mobile-first_ yang menggantikan pencatatan manual Excel 
 ### Dalam Ruang Lingkup (In-Scope — MVP)
 
 1. **Transactional & Safe-Idempotent Excel Importer:** Migrasi data dari _sheet_ `Iuran`, `HTM`, `Dana Aman Outbound + PMKM`, dan `Transparansi Dana Outbound + PM` dengan pengelompokan nota multi-item yang aman, deteksi duplikat ketat, dan pemisahan data `IMPORT` vs `MANUAL`.
-2. **Dashboard Kesehatan Kas & Dana Aman (Opsi B — Dana Menyatu):** Pemantauan **Kas Riil** per pemegang (**Muni** & **Riri**), **Sisa Pagu Belum Terealisasi**, simulasi skenario belanja penuh (_worst-case_), serta fitur **Rekonsiliasi / Opname Kas per Dompet**.
+2. **Dashboard Kesehatan Kas & Dana Aman (Opsi B — Dana Menyatu):** Pemantauan **Kas Riil** beserta rincian 3 kantong (**`Muni (Tunai)`**, **`Muni (DANA)`**, & **`Riri`**), **Sisa Pagu Belum Terealisasi**, simulasi skenario belanja penuh (_worst-case_), fitur **Rekonsiliasi / Opname Kas per Dompet**, fitur **Pindah Saldo / Top Up** antar-kantong, serta rencana **grafik dashboard (Tahap 3)**.
 3. **Manajemen HTM & Iuran Kilat (Transaction-Backed):** Pencarian cepat anggota, pelunasan 1-klik, dukungan pembayaran parsial (`PARTIAL`), penyelesaian status `PENDING_VERIFICATION`, pencatatan transaksi `DEBET` otomatis untuk pelunasan HTM maupun toggle iuran rapat, dan generator teks tagihan WhatsApp.
 4. **Buku Kas & Multi-Item Receipt Input:** Pencatatan transaksi `DEBET`/`KREDIT`/`ADJUSTMENT`, penautan item Dana Aman, dukungan satu nota untuk banyak item (_multi-line receipt_), penomoran kuitansi deterministik, dan unggah foto bukti terkompresi.
 5. **Export LPJ Excel & Arsip Nota ZIP:** Ekspor workbook `.xlsx` berformat PARTISI 2026 beserta unduhan bundel foto bukti ter-sanitasi.
@@ -74,11 +75,17 @@ Membangun aplikasi web _mobile-first_ yang menggantikan pencatatan manual Excel 
   - Baris pembuka pada _sheet_ `Transparansi Dana Outbound + PM` (`Sisa Dana PARTISI 2 2026` = **Rp2.051.400**) disimpan sebagai `wallets.initial_balance`.
   - Seluruh baris transaksi berikutnya pada _sheet_ tersebut diimpor ke tabel `transactions` (`source = 'IMPORT'`), terdiri dari **2 baris `DEBET`** senilai total **Rp7.100.000** dan **13 baris item `KREDIT`** yang dikelompokkan menjadi **11 header transaksi** senilai total **Rp5.254.500**.
   - Sistem **tidak** menyimpan angka `Rp3.896.900` sebagai saldo statis; angka tersebut dihasilkan otomatis dari query: `initial_balance (2.051.400) + DEBET (7.100.000) - KREDIT (5.254.500) = Rp3.896.900`.
-  - **Validasi Layar Konfirmasi Impor:** Bendahara membagi alokasi `initial_balance` **Rp2.051.400** ke dompet **Muni** dan **Riri** (default awal: `100%` ke `Kas Muni`). **Tombol "Konfirmasi & Simpan Impor" diblokir (disabled) dan menampilkan selisih apabila `initial_balance_muni + initial_balance_riri != 2051400`.**
+  - **Validasi Layar Konfirmasi Impor:** Bendahara membagi alokasi `initial_balance` **Rp2.051.400** ke 3 kantong: **`Muni (Tunai)`** (`Cash`), **`Muni (DANA)`** (`DANA`, mulai dari `0`), dan **`Riri`** (`Cash`, dikunci tetap `'Cash'`) (default awal: `100%` ke `Muni (Tunai)`, dua kantong lain `Rp0`). **Tombol "Konfirmasi & Simpan Impor" diblokir (disabled) dan menampilkan selisih apabila jumlah ketiganya `!= 2051400`.**
+  - **Rumus Saldo per Kantong:** `initial_balance + DEBET − KREDIT + ADJUSTMENT + transfer masuk − transfer keluar` (dihitung dari transaksi & transfer aktif `is_deleted = FALSE`).
 - **Fitur Rekonsiliasi / Opname Kas (Per Dompet) & Audit Log:**
-  - Form Opname Kas menampilkan input saldo fisik + rekening aktual **secara terpisah untuk masing-masing dompet (`Muni` dan `Riri`)**, beserta perhitungan selisih masing-masing.
-  - Untuk setiap dompet yang memiliki `Selisih != 0`, sistem membuat **satu baris transaksi `ADJUSTMENT` terpisah** dengan `wallet_id` dompet tersebut, `total_amount = Selisih` (positif atau negatif), `division = 'Bendahara'`, `receipt_code = NULL`, `member_id = NULL`, `payment_type = NULL`, serta `notes` wajib diisi alasan yang otomatis diawali nama dompet (contoh: `"[Muni] Uang kembalian konsumsi belum tercatat"`).
-  - **Aturan Audit Log Opname:** Satu sesi opname menghasilkan **1 log** dengan `entity_type = 'OPNAME_SESSION'`, `entity_id = opname_session_uuid` (UUID baru yang di-generate untuk sesi tersebut), `action = 'OPNAME'`, `source = 'OPNAME'`, dan `payload` berisi ringkasan saldo sistem, saldo aktual, serta selisih kedua dompet (`Muni` dan `Riri`); **DITAMBAH 1 log terpisah** dengan `entity_type = 'TRANSACTION'`, `entity_id = adjustment_transaction.id`, `action = 'CREATE'`, `source = 'OPNAME'` untuk setiap transaksi `ADJUSTMENT` yang dibuat.
+  - Form Opname Kas menampilkan input saldo fisik + rekening aktual **secara terpisah untuk masing-masing kantong (`Muni (Tunai)`, `Muni (DANA)`, dan `Riri`)**, beserta perhitungan selisih masing-masing.
+  - Untuk setiap dompet yang memiliki `Selisih != 0`, sistem membuat **satu baris transaksi `ADJUSTMENT` terpisah** dengan `wallet_id` dompet tersebut, `total_amount = Selisih` (positif atau negatif), `division = 'Bendahara'`, `receipt_code = NULL`, `member_id = NULL`, `payment_type = NULL`, serta `notes` wajib diisi alasan yang otomatis diawali nama dompet (contoh: `"[Muni (Tunai)] Uang kembalian konsumsi belum tercatat"`).
+  - **Aturan Audit Log Opname:** Satu sesi opname menghasilkan **1 log** dengan `entity_type = 'OPNAME_SESSION'`, `entity_id = opname_session_uuid` (UUID baru yang di-generate untuk sesi tersebut), `action = 'OPNAME'`, `source = 'OPNAME'`, dan `payload` berisi ringkasan saldo sistem, saldo aktual, serta selisih seluruh kantong; **DITAMBAH 1 log terpisah** dengan `entity_type = 'TRANSACTION'`, `entity_id = adjustment_transaction.id`, `action = 'CREATE'`, `source = 'OPNAME'` untuk setiap transaksi `ADJUSTMENT` yang dibuat.
+
+- **Fitur Pindah Saldo / Top Up Antar-Kantong (`wallet_transfers`):**
+  - Pemindahan dana internal antar-kantong (misalnya dari `Muni (Tunai)` ke `Muni (DANA)`) **wajib** menggunakan tabel `wallet_transfers`, **bukan** transaksi `DEBET`, `KREDIT`, atau `ADJUSTMENT`, agar total pemasukan, total pengeluaran, `Kas Riil Saat Ini`, dan seluruh sheet Export LPJ tidak terkontaminasi.
+  - Validasi server wajib menolak (HTTP `400` / `422`) apabila `from_wallet_id` atau `to_wallet_id` tidak ditemukan di `wallets`, memiliki `is_active = FALSE`, `from_wallet_id === to_wallet_id`, `amount <= 0` / bukan bilangan bulat, atau `amount` melebihi saldo kantong asal.
+  - Pembatalan transfer dilakukan secara `soft-delete` (`is_deleted = TRUE`) sehingga saldo kedua kantong kembali ke kondisi sebelum transfer. Pembuatan (`CREATE`) dan pembatalan (`DELETE`) wajib dicatat ke `audit_logs` dengan `entity_type = 'WALLET_TRANSFER'` beserta saldo sebelum/sesudah kedua kantong.
 
 ### 4.3. Aturan Transaksi (`DEBET`, `KREDIT`, `ADJUSTMENT`), Relasi Member & Pemotongan Pagu
 
@@ -98,6 +105,7 @@ Membangun aplikasi web _mobile-first_ yang menggantikan pencatatan manual Excel 
     - **Iuran Rapat:** `member_id` terisi UUID anggota, `payment_type` bernilai `'RABES_1'`, `'RABES_2'`, atau `'RATEK'`, `description = "Iuran [RABES_1|RABES_2|RATEK] - [Nama Member]"`.
     - **Pemasukan Lainnya (dana fakultas, dll.):** `member_id = NULL`, `payment_type = 'LAINNYA'`.
   - **`ADJUSTMENT` (Penyesuaian Opname):** `division` **selalu diisi `'Bendahara'`**, `member_id = NULL`, `payment_type = NULL`, `budget_item_id = NULL`, memiliki 1 baris `transaction_items` dengan `description = "Penyesuaian Opname: [notes]"`, `qty = 1`, `unit = 'Penyesuaian'`, `unit_price = total_amount`, dan `subtotal = total_amount`.
+  - **Pemisahan `wallet_transfers` (Pindah Saldo / Top Up):** Pemindahan saldo antar-kantong tidak boleh dicatat sebagai `DEBET`, `KREDIT`, maupun `ADJUSTMENT`; pemindahan hanya dicatat pada `wallet_transfers`, tidak memengaruhi total pemasukan/pengeluaran maupun `Kas Riil`, dan tidak muncul di sheet Export LPJ mana pun.
 
 ### 4.4. Format Penomoran Kuitansi Deterministik & Immutable
 
@@ -114,7 +122,7 @@ Membangun aplikasi web _mobile-first_ yang menggantikan pencatatan manual Excel 
 - **Mode Eksekusi & Idempotensi Aman (Opsi A — Strict Block on Manual Conflict):**
   - Berjalan dalam satu transaksi database penuh (_all-or-nothing_).
   - Setiap data hasil impor ditandai `source = 'IMPORT'` dan `import_batch_id`.
-  - **Aturan Impor Ulang:** Sistem hanya mengganti baris lama berstatus `source = 'IMPORT'` dan mempertahankan seluruh baris `source = 'MANUAL'`. **Jika sudah terdapat transaksi `MANUAL` yang mereferensikan `budget_item_id` dari batch impor sebelumnya, impor ulang diblokir dengan HTTP `409 Conflict`** disertai daftar transaksi manual terkait agar bendahara melepas tautannya terlebih dahulu.
+  - **Aturan Impor Ulang:** Sistem hanya mengganti baris lama berstatus `source = 'IMPORT'` dan mempertahankan seluruh baris `source = 'MANUAL'`. **Jika sudah terdapat transaksi aktif (`is_deleted = FALSE`) berstatus `source = 'MANUAL'` yang tertaut ke data hasil impor — baik mereferensikan `budget_item_id` hasil impor maupun mereferensikan `member_id` hasil impor (termasuk `DEBET` pelunasan HTM dan `DEBET` iuran rapat `RABES_1`/`RABES_2`/`RATEK`) — impor ulang diblokir dengan HTTP `409 Conflict` tanpa mengubah data apa pun**, disertai daftar transaksi penghalang (`{ id, tanggal, deskripsi, jumlah }`) untuk ditampilkan di UI `/import` dan dicatat ke `audit_logs` (`entity_type = 'IMPORT_BATCH'`, `action = 'CONFLICT'`, `source = 'IMPORT'`, sebagai penambahan dibanding v6.0).
 - **Urutan Operasi Wajib & Sanitasi Data Kotor per Sheet:**
   - **Urutan Eksekusi Mutlak:** **(1) Skip baris kunci kosong**, **(2) _Forward-fill_ `TANGGAL` dan `BIDANG`**, **(3) Evaluasi _grouping_ multi-item dan validasi duplikat**.
   1. **Rule Umum Baris Kosong:** Sebuah baris hanya valid diproses jika kolom kunci utamanya (`NAMA` pada `Iuran`/`HTM`, atau `URAIAN` pada `Dana Aman`/`Transparansi`) **tidak kosong**. Baris kosong wajib di-skip **sebelum** menjalankan logika _forward-fill_.
@@ -208,12 +216,13 @@ CREATE TABLE app_settings (
 );
 -- Seed: ('htm_amount', '85000'), ('iuran_amount', '3000'), ('active_phase_code', '3')
 
--- 2. Pemegang Kas / Dompet (Muni & Riri)
+-- 2. Pemegang Kas / Dompet (3 Kantong: Muni (Tunai), Muni (DANA), Riri)
 CREATE TABLE wallets (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  holder_name TEXT NOT NULL,          -- 'Muni' | 'Riri'
-  channel TEXT NOT NULL,              -- 'Cash' | 'Rekening'
+  holder_name TEXT NOT NULL,          -- 'Muni (Tunai)' | 'Muni (DANA)' | 'Riri'
+  channel TEXT NOT NULL,              -- 'Cash' | 'DANA'
   initial_balance BIGINT NOT NULL DEFAULT 0,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -290,16 +299,31 @@ CREATE TABLE transaction_items (
   subtotal BIGINT NOT NULL            -- Server-calculated: ROUND(qty * unit_price)
 );
 
--- 7. Audit Log
+-- 7. Pemindahan Saldo Antar-Kantong (Pindah Saldo / Top Up)
+CREATE TABLE wallet_transfers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  from_wallet_id UUID NOT NULL REFERENCES wallets(id),
+  to_wallet_id UUID NOT NULL REFERENCES wallets(id),
+  amount BIGINT NOT NULL CHECK (amount > 0),
+  transfer_date DATE NOT NULL,
+  notes TEXT,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  CHECK (from_wallet_id <> to_wallet_id)
+);
+
+-- 8. Audit Log
 -- Untuk sesi opname: 1 log entity_type = 'OPNAME_SESSION' (entity_id = UUID sesi opname baru)
 -- + 1 log entity_type = 'TRANSACTION' per transaksi ADJUSTMENT yang dibuat.
+-- Penambahan v6.1 dibanding v6.0: entity_type = 'WALLET_TRANSFER', entity_type = 'IMPORT_BATCH', dan action = 'CONFLICT'.
 CREATE TABLE audit_logs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   actor TEXT NOT NULL DEFAULT 'BENDAHARA', -- 'BENDAHARA' | 'SYSTEM_IMPORTER'
   source TEXT NOT NULL DEFAULT 'MANUAL',   -- 'MANUAL' | 'IMPORT' | 'OPNAME'
-  entity_type TEXT NOT NULL,               -- 'TRANSACTION' | 'MEMBER' | 'WALLET' | 'IMPORT_BATCH' | 'OPNAME_SESSION'
+  entity_type TEXT NOT NULL,               -- 'TRANSACTION' | 'MEMBER' | 'WALLET' | 'WALLET_TRANSFER' | 'IMPORT_BATCH' | 'OPNAME_SESSION'
   entity_id UUID NOT NULL,
-  action TEXT NOT NULL,                    -- 'CREATE' | 'UPDATE' | 'DELETE' | 'OPNAME' | 'IMPORT'
+  action TEXT NOT NULL,                    -- 'CREATE' | 'UPDATE' | 'DELETE' | 'OPNAME' | 'IMPORT' | 'CONFLICT'
   payload JSONB,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -322,14 +346,30 @@ CREATE TABLE audit_logs (
 | AT-09 | Soft-delete transaksi KREDIT (no renumbering)           | Transaksi `Nota Konsumsi 3.1` tersimpan di database                                                                                    | Bendahara menghapus (soft-delete) `Nota Konsumsi 3.1`, lalu membuat transaksi `KREDIT` baru di bidang Konsumsi  | Nomor kuitansi lama tidak digeser; transaksi baru melanjutkan nomor urut tertinggi berikutnya                                                   | `is_deleted = TRUE` pada `Nota Konsumsi 3.1`, transaksi baru mendapatkan `receipt_code = 'Nota Konsumsi 3.2'`                                                                                                                                                                                                                                                                               |
 | AT-10 | Penolakan duplikat `KUITANSI` saat impor Excel          | File Excel dimodifikasi sehingga kode `Nota Sekretaris 3.1` muncul dua kali pada grup nota yang berbeda (non-kontigu, atau kontigu dengan tanggal/bidang/type berbeda) | Mengunggah file Excel tersebut ke endpoint `/api/import`                                                        | Sistem membatalkan seluruh transaksi impor (rollback) dan melaporkan lokasi baris duplikat                                                      | HTTP `422 Unprocessable Entity`, daftar nomor baris duplikat dikembalikan, 0 record baru tersimpan di DB                                                                                                                                                                                                                                                                                    |
 | AT-11 | Proteksi `PENDING_VERIFICATION` saat sinkronisasi cache | Anggota berstatus `PENDING_VERIFICATION` dengan `htm_paid_amount = 0` dan 0 transaksi HTM di database                                  | Proses sinkronisasi cache member dijalankan (misalnya saat toggle iuran rapat atau rekalkulasi cache)           | Status `PENDING_VERIFICATION` tetap dipertahankan dan tidak tertimpa menjadi `UNPAID` meskipun `htm_paid_amount = 0`                            | `htm_status = 'PENDING_VERIFICATION'` tetap utuh, `htm_paid_amount = 0`                                                                                                                                                                                                                                                                                                                     |
+| AT-12 | Transfer saldo antar-kantong (`wallet_transfers`) & validasi input | Kondisi nyata pasca-impor: ketiga kantong (`Muni (Tunai)`, `Muni (DANA)`, `Riri`) memiliki `is_active = TRUE` secara eksplisit; `Muni (Tunai) = Rp3.896.900`, `Muni (DANA) = Rp0` (`initial_balance = 0`), `Riri = Rp0`, `Kas Riil = Rp3.896.900` | Bendahara mentransfer `Rp500.000` dari `Muni (Tunai)` ke `Muni (DANA)`; juga diuji penolakan saat `asal = tujuan` dan saat `nominal > saldo asal` | Terbentuk 1 baris `wallet_transfers` dan log `audit_logs` dengan payload lengkap; saldo `Muni (Tunai)` dan `Muni (DANA)` berubah tanpa membuat transaksi `DEBET`/`KREDIT`/`ADJUSTMENT`; `Kas Riil` dan LPJ tidak berubah; input tidak valid ditolak | `Muni (Tunai) = Rp3.396.900`, `Muni (DANA) = Rp500.000`, `Kas Riil = Rp3.896.900`, transaksi `DEBET`/`KREDIT`/`ADJUSTMENT` baru = `0`, `audit_logs` (`entity_type = 'WALLET_TRANSFER'`, `action = 'CREATE'`) memuat `from_wallet_id`, `to_wallet_id`, `amount`, `transfer_date`, saldo before/after kedua kantong, `actor`, `notes`; `asal = tujuan` & melebihi saldo ditolak HTTP `400`/`422` |
+| AT-13 | Pembatalan (`soft-delete`) transfer saldo | Terdapat 1 transfer aktif `Rp500.000` dari `Muni (Tunai)` ke `Muni (DANA)` hasil AT-12 | Bendahara membatalkan transfer tersebut | Transfer ditandai `is_deleted = TRUE` (bukan SQL `DELETE`), saldo kedua kantong kembali seperti sebelum transfer, dan tercatat di `audit_logs` dengan payload lengkap | `is_deleted = TRUE`, `Muni (Tunai) = Rp3.896.900`, `Muni (DANA) = Rp0`, `Kas Riil = Rp3.896.900`, `audit_logs` (`entity_type = 'WALLET_TRANSFER'`, `action = 'DELETE'`) memuat `from_wallet_id`, `to_wallet_id`, `amount`, `transfer_date`, saldo before/after kedua kantong, `actor`, `notes` |
+| AT-14 | Guard ketat `TEST_DATABASE_URL` | Enam konfigurasi berbahaya diuji satu per satu: `(a)` `TEST_DATABASE_URL` kosong, `(b)` `TEST_DATABASE_URL` sama dengan `DATABASE_URL`, `(c)` host mengandung `supabase` (tanpa `pooler`), `(d)` host mengandung `pooler` (tanpa `supabase`), `(e)` nama database tidak mengandung `test`, `(f)` URL tidak valid | Menjalankan `setupTestDatabase()` / `resetTestDatabase()` untuk masing-masing kasus `(a)–(f)` | Guard menolak eksekusi sebelum perintah `CREATE SCHEMA`, `TRUNCATE`, atau `seedDatabase` berjalan | Semua 6 kasus berbahaya `(a)–(f)` melempar error penolakan; `0` perintah destruktif dieksekusi |
+| AT-15 | Impor ulang diblokir `409` oleh `DEBET` manual (HTM & iuran rapat) tertaut anggota impor | Hasil AT-01 terpasang; diuji dua kasus terpisah: (1) 1 transaksi `DEBET source='MANUAL'` pelunasan HTM tertaut `member_id` hasil impor, dan (2) 1 transaksi `DEBET source='MANUAL'` iuran rapat (`RABES_1`, `RABES_2`, atau `RATEK`) tertaut `member_id` hasil impor | Mengunggah ulang file Excel ke `/api/import` pada masing-masing kasus | Impor ditolak sebelum mengubah data apa pun, mengembalikan daftar penghalang (`id`, `tanggal`, `deskripsi`, `jumlah`), dan mencatat ke `audit_logs` | HTTP `409 Conflict` pada kedua kasus, daftar penghalang memuat `id`, `tanggal`, `deskripsi`, `jumlah`, `audit_logs` (`entity_type = 'IMPORT_BATCH'`, `action = 'CONFLICT'`, `source = 'IMPORT'`) tercatat, data lama utuh |
+| AT-16 | Penolakan transfer dengan kantong tidak valid (`wallet_id` tidak ditemukan atau `is_active = FALSE`) | Database memiliki 3 kantong (`Muni (Tunai)`, `Muni (DANA)`, `Riri`); diuji dua kasus: (1) UUID acak tidak ada di `wallets`, dan (2) kantong dengan `is_active = FALSE` | Mengirim permintaan transfer dengan `from_wallet_id` atau `to_wallet_id` yang tidak terdaftar atau memiliki `is_active = FALSE` | Server menolak permintaan tanpa menyimpan record transfer atau log perubahan saldo | HTTP `400`/`422` pada kedua kasus, `wallet_transfers` tidak bertambah, saldo seluruh kantong tidak berubah |
 
 ### Gerbang Fase
 
-Pembagian Acceptance Test ke dalam gerbang fase (Fase 1/2/3) didefinisikan di `agent.md` sebagai aturan eksekusi, bukan di PRD ini. PRD menetapkan bahwa **seluruh 11 AT wajib lulus sebelum aplikasi dinyatakan selesai**; urutan dan pengelompokan fase diatur di `agent.md`.
+Pembagian Acceptance Test ke dalam gerbang fase (Fase 1/2/3) didefinisikan di `AGENTS.md` sebagai aturan eksekusi, bukan di PRD ini. PRD menetapkan bahwa **seluruh 16 AT (AT-01 s.d. AT-16) wajib lulus sebelum aplikasi dinyatakan selesai**.
 
 ---
 
-## 7. Perubahan dari v5.0 (Changelog)
+## 7. Perubahan dari v5.0 & v6.0 (Changelog)
+
+### Perubahan pada v6.1 (dari v6.0)
+
+1. **3 Kantong Dompet & Status Aktif:** Dompet dipecah menjadi 3 kantong pada `wallets` (`Muni (Tunai)` channel `'Cash'`, `Muni (DANA)` channel `'DANA'` mulai dari `0`, dan `Riri` channel `'Cash'` dikunci) serta penambahan kolom `wallets.is_active BOOLEAN NOT NULL DEFAULT TRUE`.
+2. **Tabel Baru `wallet_transfers` & Fitur Pindah Saldo / Top Up:** Pemindahan dana antar-kantong dicatat pada `wallet_transfers` dengan soft-delete (`is_deleted = TRUE`), tidak memakai `DEBET`/`KREDIT`/`ADJUSTMENT`, tidak mengubah `Kas Riil`, dan tidak masuk Export LPJ. Rumus saldo per kantong menjadi `initial_balance + DEBET − KREDIT + ADJUSTMENT + transfer masuk − transfer keluar`.
+3. **Penambahan Audit Log (dibanding v6.0):** Penambahan `entity_type = 'WALLET_TRANSFER'`, `entity_type = 'IMPORT_BATCH'`, dan `action = 'CONFLICT'` pada `audit_logs` (selaras dengan Bagian 4.5 dan Bagian 5).
+4. **Perluasan Aturan Impor Ulang `409`:** Impor ulang memblokir dengan HTTP `409 Conflict` bila terdapat transaksi aktif `source = 'MANUAL'` yang mereferensikan `budget_item_id` atau `member_id` hasil impor (termasuk `DEBET` HTM dan iuran rapat `RABES_1`/`RABES_2`/`RATEK`), mengembalikan daftar penghalang `{ id, tanggal, deskripsi, jumlah }`, dan mencatat `entity_type = 'IMPORT_BATCH'`, `action = 'CONFLICT'` ke `audit_logs`.
+5. **Acceptance Test Baru:** Penambahan **AT-12 s.d. AT-16** pada Bagian 6.
+6. **Rencana Grafik Dashboard (Tahap 3):** Penambahan ruang lingkup grafik dashboard pada Bagian 3 untuk Tahap 3.
+
+### Perubahan pada v6.0 (dari v5.0)
 
 1. **Tanggal kegiatan:** 4 hari → **3 hari (12–14 Des 2026)**; `event_day` `'Hari 4'` dihapus; mapping tanggal impor ditambahkan.
 2. **Relasi member:** `transactions.member_id` dan `transactions.payment_type` ditambahkan; cache member dihitung ulang dari `transactions` (single source of truth).

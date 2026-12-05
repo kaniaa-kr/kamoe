@@ -3,6 +3,7 @@ import path from "node:path";
 export type ImportRequestOptions = {
   filePath: string;
   initialBalanceMuni?: number;
+  initialBalanceMuniDana?: number;
   initialBalanceRiri?: number;
   mode?: "preview" | "confirm";
   cookie?: string;
@@ -21,6 +22,9 @@ export async function buildImportRequest(options: ImportRequestOptions): Promise
   form.set("mode", options.mode ?? "confirm");
   if (options.initialBalanceMuni !== undefined) {
     form.set("initial_balance_muni", String(options.initialBalanceMuni));
+  }
+  if (options.initialBalanceMuniDana !== undefined) {
+    form.set("initial_balance_muni_dana", String(options.initialBalanceMuniDana));
   }
   if (options.initialBalanceRiri !== undefined) {
     form.set("initial_balance_riri", String(options.initialBalanceRiri));

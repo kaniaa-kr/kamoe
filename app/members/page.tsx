@@ -1,6 +1,6 @@
 import { asc } from "drizzle-orm";
 import { connection } from "next/server";
-import { AppHeader } from "@/components/app-header";
+import { PageHeader } from "@/components/page-header";
 import { getDb } from "@/lib/db";
 import { members, wallets } from "@/lib/db/schema";
 import { getAppSettings } from "@/lib/db/settings";
@@ -9,7 +9,7 @@ import { MembersClient, type MemberView, type WalletView } from "./members-clien
 export const instant = false;
 
 export const metadata = {
-  title: "Manajemen HTM & Iuran",
+  title: "Anggota",
 };
 
 export default async function MembersPage() {
@@ -43,30 +43,18 @@ export default async function MembersPage() {
   }));
 
   return (
-    <main className="flex flex-1 flex-col">
-      <AppHeader active="members" />
+    <div>
+      <PageHeader
+        title="Anggota"
+        description="Kelola pembayaran HTM dan iuran rapat panitia PARTISI 2026."
+      />
 
-      <div className="mx-auto w-full max-w-4xl flex-1 px-5 py-8 sm:py-12">
-        <div className="mb-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">
-            Fase 2 · Manajemen HTM &amp; Iuran
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-950 sm:text-3xl">
-            Anggota PARTISI 2026
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-500">
-            Kelola pelunasan HTM dan iuran rapat panitia. Seluruh cache status dihitung ulang
-            otomatis dari transaksi aktif, sehingga angka di halaman ini selalu mengikuti pembukuan.
-          </p>
-        </div>
-
-        <MembersClient
-          initialMembers={memberViews}
-          wallets={walletViews}
-          htmAmount={settings.htmAmount}
-          iuranAmount={settings.iuranAmount}
-        />
-      </div>
-    </main>
+      <MembersClient
+        initialMembers={memberViews}
+        wallets={walletViews}
+        htmAmount={settings.htmAmount}
+        iuranAmount={settings.iuranAmount}
+      />
+    </div>
   );
 }

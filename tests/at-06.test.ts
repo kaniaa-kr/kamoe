@@ -27,7 +27,7 @@ describe("AT-06 — pelunasan sisa HTM menjadi PAID", () => {
 
   it("menghitung ulang cache dari seluruh transaksi HTM aktif dan menetapkan PAID", async () => {
     const db = getTestDb();
-    const muni = await getWallet("Muni");
+    const muni = await getWallet("Muni (Tunai)");
     const riri = await getWallet("Riri");
     const member = await insertMember({
       name: "Peserta AT-06",
@@ -110,7 +110,7 @@ describe("AT-06 — pelunasan sisa HTM menjadi PAID", () => {
 
   it("menolak nominal yang melebihi sisa kekurangan HTM", async () => {
     const db = getTestDb();
-    const muni = await getWallet("Muni");
+    const muni = await getWallet("Muni (Tunai)");
     const member = await insertMember({ name: "Peserta AT-06 Batas", role: "peserta" });
     const cookie = await validSessionCookie();
 

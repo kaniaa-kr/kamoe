@@ -8,7 +8,10 @@ if (!pin) {
 }
 
 try {
-  console.log(await hashPin(pin));
+  const hash = await hashPin(pin);
+  const escaped = hash.replaceAll("$", "\\$");
+  console.log(`PIN_HASH='${escaped}'`);
+  console.error("Salin baris di atas ke .env, lalu restart server dev.");
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);

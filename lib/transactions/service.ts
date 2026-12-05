@@ -159,7 +159,7 @@ async function resolveWalletId(
     throw new TransactionError(
       400,
       "WALLET_REQUIRED",
-      "Pilih dompet Muni atau Riri sebelum menyimpan transaksi.",
+      "Pilih kantong kas sebelum menyimpan transaksi.",
     );
   }
 
@@ -168,11 +168,14 @@ async function resolveWalletId(
     : await executor
         .select()
         .from(wallets)
-        .where(eq(wallets.holderName, input.walletHolder as "Muni" | "Riri"))
+        .where(eq(wallets.holderName, input.walletHolder as string))
         .limit(1);
 
   if (!wallet) {
-    throw new TransactionError(400, "INVALID_WALLET", "Dompet yang dipilih tidak ditemukan.");
+    throw new TransactionError(400, "INVALID_WALLET", "Kantong yang dipilih tidak ditemukan.");
+  }
+  if (!wallet.isActive) {
+    throw new TransactionError(400, "INACTIVE_WALLET", "Kantong yang dipilih sedang tidak aktif.");
   }
   return wallet.id;
 }

@@ -22,7 +22,7 @@ describe("AT-11 — proteksi PENDING_VERIFICATION saat sinkronisasi cache", () =
 
   it("mempertahankan status PENDING_VERIFICATION meskipun htm_paid_amount = 0", async () => {
     const db = getTestDb();
-    const muni = await getWallet("Muni");
+    const muni = await getWallet("Muni (Tunai)");
     const member = await insertMember({
       name: "Peserta AT-11",
       role: "panitia",

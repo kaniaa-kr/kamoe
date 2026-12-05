@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Suspense } from "react";
+import { Wallet } from "lucide-react";
 import { APP_NAME, APP_TAGLINE } from "@/lib/constants";
 import { LoginForm, LoginFormWithParams } from "./login-form";
 
@@ -9,32 +9,21 @@ export const metadata = {
 
 export default function LoginPage() {
   return (
-    <main
-      className="flex min-h-screen flex-1 items-center justify-center bg-[#F7F5F0] px-5 py-12 text-zinc-900"
-      style={{ colorScheme: "light" }}
-    >
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-canvas px-4 py-10">
       <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
-          <Link
-            href="/login"
-            className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium tracking-wide text-zinc-600"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
-            {APP_TAGLINE}
-          </Link>
-          <h1 className="mt-6 text-3xl font-semibold tracking-tight text-zinc-950">
-            Masuk ke {APP_NAME}
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-zinc-500">
-            Masukkan PIN 6 digit untuk membuka pembukuan kas.
-          </p>
+        <div className="mb-6 flex flex-col items-center text-center">
+          <span className="grid size-12 place-items-center rounded-card bg-primary text-accent">
+            <Wallet className="size-6" aria-hidden />
+          </span>
+          <p className="mt-3 text-xl font-semibold tracking-tight text-ink">{APP_NAME}</p>
+          <p className="text-sm text-muted">{APP_TAGLINE}</p>
         </div>
 
         <Suspense fallback={<LoginForm nextPath="/" />}>
           <LoginFormWithParams />
         </Suspense>
 
-        <p className="mt-8 text-center text-xs leading-5 text-zinc-400">
+        <p className="mt-6 text-center text-sm leading-6 text-muted">
           {process.env.NODE_ENV === "development"
             ? "Mode pengembangan: pembatasan percobaan PIN dinonaktifkan."
             : "Sesi berlaku 7 hari. Setelah 5 percobaan gagal, akses ditahan sementara selama 15 menit."}

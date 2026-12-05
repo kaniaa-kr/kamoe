@@ -1,18 +1,13 @@
-import { eq, inArray } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "../db";
 import { getAppSettings } from "../db/settings";
-import { budgetItems, transactionItems, transactions, wallets } from "../db/schema";
+import { budgetItems, transactionItems, transactions } from "../db/schema";
 import { DIVISIONS } from "../constants";
+import { getWalletBalances, type WalletBalance } from "../wallets/balance";
 
 export type CashHealthStatus = "HIJAU" | "KUNING" | "MERAH";
 
-export type DashboardWallet = {
-  id: string;
-  holderName: string;
-  channel: string;
-  initialBalance: number;
-  balance: number;
-};
+export type DashboardWallet = WalletBalance;
 
 export type DashboardBudgetItem = {
   id: string;
@@ -35,6 +30,16 @@ export type DashboardDivision = {
   items: DashboardBudgetItem[];
 };
 
+export type DashboardRecentTransaction = {
+  id: string;
+  transactionDate: string;
+  type: "DEBET" | "KREDIT" | "ADJUSTMENT";
+  division: string;
+  receiptCode: string | null;
+  totalAmount: number;
+  description: string;
+};
+
 export type DashboardData = {
   activePhaseCode: string;
   kasRiil: number;
@@ -51,6 +56,45 @@ export type DashboardData = {
 
 const HEALTH_BUFFER = 500_000;
 
+export async function getRecentTransactions(
+  db: Db,
+  limit = 5,
+): Promise<DashboardRecentTransaction[]> {
+  const rows = await db
+    .select()
+    .from(transactions)
+    .where(eq(transactions.isDeleted, false))
+    .orderBy(desc(transactions.transactionDate), desc(transactions.createdAt))
+    .limit(limit);
+
+  const items =
+    rows.length > 0
+      ? await db
+          .select()
+          .from(transactionItems)
+          .where(
+            inArray(
+              transactionItems.transactionId,
+              rows.map((row) => row.id),
+            ),
+          )
+      : [];
+
+  return rows.map((row) => {
+    const firstItem = items.find((item) => item.transactionId === row.id);
+    return {
+      id: row.id,
+      transactionDate: row.transactionDate,
+      type: row.type as DashboardRecentTransaction["type"],
+      division: row.division,
+      receiptCode: row.receiptCode,
+      totalAmount: row.totalAmount,
+      description:
+        row.notes?.trim() || firstItem?.description || row.division || "Transaksi tanpa keterangan",
+    };
+  });
+}
+
 export function resolveCashHealthStatus(kasRiil: number, sisaPagu: number): CashHealthStatus {
   if (kasRiil >= sisaPagu + HEALTH_BUFFER) return "HIJAU";
   if (kasRiil >= sisaPagu) return "KUNING";
@@ -61,8 +105,8 @@ export async function getDashboardData(db: Db): Promise<DashboardData> {
   const settings = await getAppSettings(db);
   const phaseCode = Number.parseInt(settings.activePhaseCode, 10);
 
-  const [walletRows, activeTransactions] = await Promise.all([
-    db.select().from(wallets),
+  const [dashboardWallets, activeTransactions] = await Promise.all([
+    getWalletBalances(db),
     db.select().from(transactions).where(eq(transactions.isDeleted, false)),
   ]);
 
@@ -90,31 +134,6 @@ export async function getDashboardData(db: Db): Promise<DashboardData> {
       (realizationByBudget.get(item.budgetItemId) ?? 0) + item.subtotal,
     );
   }
-
-  const balanceByWallet = new Map<string, number>(
-    walletRows.map((wallet) => [wallet.id, wallet.initialBalance]),
-  );
-  for (const transaction of activeTransactions) {
-    const current = balanceByWallet.get(transaction.walletId);
-    if (current === undefined) continue;
-    if (transaction.type === "DEBET") {
-      balanceByWallet.set(transaction.walletId, current + transaction.totalAmount);
-    } else if (transaction.type === "KREDIT") {
-      balanceByWallet.set(transaction.walletId, current - transaction.totalAmount);
-    } else {
-      balanceByWallet.set(transaction.walletId, current + transaction.totalAmount);
-    }
-  }
-
-  const dashboardWallets: DashboardWallet[] = walletRows
-    .map((wallet) => ({
-      id: wallet.id,
-      holderName: wallet.holderName,
-      channel: wallet.channel,
-      initialBalance: wallet.initialBalance,
-      balance: balanceByWallet.get(wallet.id) ?? wallet.initialBalance,
-    }))
-    .sort((a, b) => a.holderName.localeCompare(b.holderName));
 
   const budgetViews: DashboardBudgetItem[] = budgetRows.map((item) => {
     const realization = realizationByBudget.get(item.id) ?? 0;

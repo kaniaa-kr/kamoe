@@ -62,7 +62,7 @@ describe("AT-10 — penolakan duplikat KUITANSI antar-grup", () => {
       expect(budgetRows).toHaveLength(0);
       expect(transactionRows).toHaveLength(0);
       expect(itemRows).toHaveLength(0);
-      expect(walletRows).toHaveLength(2);
+      expect(walletRows).toHaveLength(3);
     } finally {
       await duplicate.cleanup();
     }

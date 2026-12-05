@@ -29,6 +29,7 @@ export const wallets = pgTable("wallets", {
   holderName: text("holder_name").notNull(),
   channel: text("channel").notNull(),
   initialBalance: bigint("initial_balance", { mode: "number" }).notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 
@@ -133,6 +134,32 @@ export const transactionItems = pgTable("transaction_items", {
   subtotal: bigint("subtotal", { mode: "number" }).notNull(),
 });
 
+export const walletTransfers = pgTable(
+  "wallet_transfers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    fromWalletId: uuid("from_wallet_id")
+      .notNull()
+      .references(() => wallets.id),
+    toWalletId: uuid("to_wallet_id")
+      .notNull()
+      .references(() => wallets.id),
+    amount: bigint("amount", { mode: "number" }).notNull(),
+    transferDate: date("transfer_date", { mode: "string" }).notNull(),
+    notes: text("notes"),
+    isDeleted: boolean("is_deleted").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    check("wallet_transfers_amount_check", sql`${table.amount} > 0`),
+    check(
+      "wallet_transfers_distinct_wallets_check",
+      sql`${table.fromWalletId} <> ${table.toWalletId}`,
+    ),
+  ],
+);
+
 export const auditLogs = pgTable("audit_logs", {
   id: uuid("id").primaryKey().defaultRandom(),
   actor: text("actor").notNull().default("BENDAHARA"),
@@ -146,6 +173,7 @@ export const auditLogs = pgTable("audit_logs", {
 
 export type AppSetting = typeof appSettings.$inferSelect;
 export type Wallet = typeof wallets.$inferSelect;
+export type WalletTransfer = typeof walletTransfers.$inferSelect;
 export type Member = typeof members.$inferSelect;
 export type BudgetItem = typeof budgetItems.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;
