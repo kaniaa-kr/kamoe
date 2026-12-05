@@ -139,20 +139,12 @@ export function CashFlowChart({
 
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
         <li className="flex items-center gap-2">
-          <span
-            aria-hidden
-            className="size-3 rounded-sm"
-            style={{ backgroundColor: "var(--chart-1)" }}
-          />
+          <span aria-hidden className="size-3 rounded-sm bg-chart-1" />
           <span aria-hidden>▲</span> Pemasukan{" "}
           <span className="font-mono tabular-nums text-ink">{formatRupiah(totalIncome)}</span>
         </li>
         <li className="flex items-center gap-2">
-          <span
-            aria-hidden
-            className="size-3 rounded-sm"
-            style={{ backgroundColor: "var(--chart-4)" }}
-          />
+          <span aria-hidden className="size-3 rounded-sm bg-chart-4" />
           <span aria-hidden>▼</span> Pengeluaran{" "}
           <span className="font-mono tabular-nums text-ink">{formatRupiah(totalExpense)}</span>
         </li>
@@ -202,13 +194,13 @@ export function CashFlowChart({
                 <Bar
                   dataKey="income"
                   stackId="flow"
-                  fill="var(--chart-1)"
+                  className="fill-chart-1"
                   isAnimationActive={!reduced}
                 />
                 <Bar
                   dataKey="expenseNeg"
                   stackId="flow"
-                  fill="var(--chart-4)"
+                  className="fill-chart-4"
                   isAnimationActive={!reduced}
                 />
               </BarChart>

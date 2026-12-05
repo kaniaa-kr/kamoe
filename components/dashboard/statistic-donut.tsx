@@ -104,7 +104,7 @@ export function StatisticDonut({ expense, income }: Props) {
                   isAnimationActive={!reduced}
                 >
                   {slices.map((slice, index) => (
-                    <Cell key={slice.key} fill={colorFor(slice, index)} />
+                    <Cell key={slice.key} style={{ fill: colorFor(slice, index) }} />
                   ))}
                 </Pie>
               </PieChart>
