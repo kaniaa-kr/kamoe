@@ -224,6 +224,7 @@ Membangun aplikasi web _mobile-first_ yang menggantikan pencatatan manual Excel 
 - **Identitas kas yang diuji:** `SUM(initial_balance) + SUM(DEBET) − SUM(KREDIT) + SUM(ADJUSTMENT) = Kas Riil Saat Ini`. Pemindahan saldo antar-kantong tidak mengubah sisi mana pun dari persamaan ini.
 - **Perhitungan:** Dilakukan di server melalui `getDashboardCharts(db)` di `lib/dashboard/charts.ts`, memakai `GROUP BY`. Tidak ada endpoint API baru.
 - **Aksesibilitas:** Setiap grafik memiliki `aria-label` dan ringkasan teks, misalnya "Pengeluaran terbesar: Konsumsi, Rp 1.200.000". Animasi dijalankan sekali saat dimuat dan dinonaktifkan jika `prefers-reduced-motion`.
+- **Implementasi:** Grafik memakai `recharts` langsung di `components/dashboard/`. Warna diambil dari `--chart-*` di `globals.css`.
 ---
 
 ## 5. Skema Database Final (Normalized & Auditable)
@@ -386,7 +387,8 @@ Pembagian Acceptance Test ke dalam gerbang fase (Fase 1/2/3) didefinisikan di `A
 1. **Bagian 4.9 (Dashboard & Grafik Statistik):** Spesifikasi mode "Per hari" dan "Per tahap acara", donut pengeluaran dan pemasukan, catatan penyesuaian, dan palet chart.
 2. **Klarifikasi filter fase:** Grafik memakai filter Kas Riil. `active_phase_code` tidak diterapkan karena `transactions` tidak memiliki kolom fase.
 3. **Tidak ada perubahan** pada skema, rumus saldo, status kesehatan, Sisa Pagu, atau Acceptance Test AT-01 s.d. AT-16.
-4. 
+4. **Implementasi grafik:** memakai `recharts` langsung. Komponen chart shadcn/ui tidak dipakai karena proyek tidak memiliki `components.json`, sehingga satu-satunya dependency baru adalah `recharts`.
+
 ### Perubahan pada v6.1 (dari v6.0)
 
 1. **3 Kantong Dompet & Status Aktif:** Dompet dipecah menjadi 3 kantong pada `wallets` (`Muni (Tunai)` channel `'Cash'`, `Muni (DANA)` channel `'DANA'` mulai dari `0`, dan `Riri` channel `'Cash'` dikunci) serta penambahan kolom `wallets.is_active BOOLEAN NOT NULL DEFAULT TRUE`.

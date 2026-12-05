@@ -15,7 +15,7 @@
 
 - **Framework & Bahasa:** Next.js (App Router) + TypeScript (`strict: true`).
 - **Runtime & Package Manager:** Bun (`bun install`, `bun run dev`, `bun test`).
-- **UI & Styling:** Tailwind CSS + `shadcn/ui`, desain _mobile-first_, wajib menggunakan kelas `tabular-nums` pada seluruh tampilan nominal Rupiah.
+- **UI & Styling:** Tailwind CSS dengan komponen ditulis manual (gaya shadcn/ui, tanpa `components.json`). Grafik memakai `recharts`. Desain _mobile-first_, wajib `tabular-nums` pada nominal Rupiah.
 - **Database & ORM:** PostgreSQL (Supabase) + Drizzle ORM (**dilarang** mencampur atau menggunakan Prisma).
 - **Excel & Arsip:** `exceljs` untuk _parsing_ dan ekspor `.xlsx`, `jszip` untuk pembundelan arsip bukti `.zip`.
 - **Validasi:** Zod untuk seluruh validasi input API dan formulir.
