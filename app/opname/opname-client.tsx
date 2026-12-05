@@ -156,7 +156,7 @@ export function OpnameClient({ wallets }: { wallets: WalletBalance[] }) {
     <>
       <form onSubmit={handleReview} className="space-y-4">
         <div className="grid gap-4 lg:grid-cols-3">
-          {rows.map(({ wallet, raw, touched, actual, difference }) => (
+          {rows.map(({ wallet, raw, touched, difference }) => (
             <section
               key={wallet.id}
               className="flex flex-col rounded-card border border-line bg-surface p-4 sm:p-5"

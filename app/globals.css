@@ -51,7 +51,6 @@
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius-card: 1.25rem;
   --radius-control: 0.75rem;
-  --chart-*
 }
 
 @layer base {
