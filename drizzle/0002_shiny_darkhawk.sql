@@ -1,0 +1,1 @@
+ALTER TABLE "members" ADD COLUMN "excluded_from_htm" boolean DEFAULT false NOT NULL;

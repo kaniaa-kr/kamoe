@@ -46,6 +46,7 @@ export const members = pgTable(
     htmPaymentMethod: text("htm_payment_method"),
     htmWalletId: uuid("htm_wallet_id").references(() => wallets.id),
     htmReceiptNote: text("htm_receipt_note"),
+    excludedFromHtm: boolean("excluded_from_htm").notNull().default(false),
     rabes1Paid: boolean("rabes_1_paid").notNull().default(false),
     rabes2Paid: boolean("rabes_2_paid").notNull().default(false),
     ratekPaid: boolean("ratek_paid").notNull().default(false),

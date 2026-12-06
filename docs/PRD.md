@@ -416,3 +416,17 @@ Pembagian Acceptance Test ke dalam gerbang fase (Fase 1/2/3) didefinisikan di `A
 14. **Path storage:** menggunakan `active_phase_code` dinamis; path terpisah untuk transaksi ber-`receipt_code` vs tanpa.
 15. **Acceptance Test Suite:** 11 skenario formal (AT-01 s.d. AT-11) + gerbang fase dipindahkan ke `agent.md`.
 16. **Revisi rev1:** nama kerja `kamoe`; koreksi angka impor kanonik menjadi 2 `DEBET` dan 13 baris item `KREDIT` dalam 11 header; aturan duplikat `KUITANSI` berbasis grup nota.
+
+---
+
+## Addendum: Penanda "Tidak Wajib HTM" (6 Desember 2026)
+
+**Disetujui oleh:** Kaniaa, 6 Desember 2026.
+
+**Perubahan skema:** Menambahkan kolom `members.excluded_from_htm BOOLEAN NOT NULL DEFAULT FALSE` melalui migrasi Drizzle baru `0002_shiny_darkhawk.sql`. Tidak ada perubahan pada kolom lain dan tidak ada perubahan pada migrasi lama.
+
+**Alasan:** Sebagian anggota tidak diwajibkan membayar HTM karena pengecualian resmi kepanitiaan. Tanpa penanda khusus, anggota tersebut terus muncul sebagai "belum bayar" pada tagihan WhatsApp dan ringkasan, sehingga angka tunggakan menjadi keliru.
+
+**Perilaku:** Nilai default `FALSE` berarti semua anggota yang sudah ada tetap diwajibkan HTM. Anggota dengan `excluded_from_htm = TRUE` tidak masuk teks tagihan WhatsApp dan tidak dihitung sebagai "belum bayar", tetapi tetap tampil di daftar anggota dengan label "Tidak wajib HTM".
+
+**Batas:** Kolom ini tidak mengubah `htm_status`, tidak mengubah `htm_paid_amount`, dan tidak mengubah logika transaksi `DEBET` maupun `syncMemberCache`. Penanda hanya boleh dipasang atau dibatalkan untuk anggota dengan `htm_status = 'UNPAID'` yang belum memiliki transaksi `DEBET` HTM aktif.

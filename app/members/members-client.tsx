@@ -14,6 +14,7 @@ import { useToast } from "@/components/ui/toast";
 import { todayInJakarta } from "@/lib/dates";
 import { formatDate, formatDigits, formatPaymentMethod, formatRupiah } from "@/lib/format";
 import { compressReceiptImage } from "@/lib/images/compress-image";
+import { canToggleHtmExclusion, isHtmUnpaid } from "@/lib/members/excluded";
 import { buildArrearsReminder } from "@/lib/members/reminder";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +31,8 @@ type MemberView = {
   htmPaidAt: string | null;
   htmPaymentMethod: string | null;
   htmReceiptNote: string | null;
+  excludedFromHtm: boolean;
+  hasActiveHtmDebet: boolean;
   rabes1Paid: boolean;
   rabes2Paid: boolean;
   ratekPaid: boolean;
@@ -139,7 +142,7 @@ async function copyToClipboard(text: string): Promise<void> {
   }
 }
 
-function memberPatch(member: MemberView): MemberView {
+function memberPatch(member: MemberView): Omit<MemberView, "hasActiveHtmDebet"> {
   return {
     id: member.id,
     name: member.name,
@@ -150,6 +153,7 @@ function memberPatch(member: MemberView): MemberView {
     htmPaidAt: member.htmPaidAt,
     htmPaymentMethod: member.htmPaymentMethod,
     htmReceiptNote: member.htmReceiptNote,
+    excludedFromHtm: member.excludedFromHtm,
     rabes1Paid: member.rabes1Paid,
     rabes2Paid: member.rabes2Paid,
     ratekPaid: member.ratekPaid,
@@ -196,7 +200,7 @@ export function MembersClient({
     () => ({
       paid: tabMembers.filter((member) => member.htmStatus === "PAID").length,
       partial: tabMembers.filter((member) => member.htmStatus === "PARTIAL").length,
-      unpaid: tabMembers.filter((member) => member.htmStatus === "UNPAID").length,
+      unpaid: tabMembers.filter(isHtmUnpaid).length,
       pending: tabMembers.filter((member) => member.htmStatus === "PENDING_VERIFICATION").length,
     }),
     [tabMembers],
@@ -209,7 +213,11 @@ export function MembersClient({
   const visibleMembers = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return tabMembers.filter((member) => {
-      if (statusFilter !== "ALL" && member.htmStatus !== statusFilter) return false;
+      if (statusFilter === "UNPAID") {
+        if (!isHtmUnpaid(member)) return false;
+      } else if (statusFilter !== "ALL" && member.htmStatus !== statusFilter) {
+        return false;
+      }
       if (!normalizedQuery) return true;
       return (
         member.name.toLowerCase().includes(normalizedQuery) ||
@@ -249,6 +257,35 @@ export function MembersClient({
       );
     } catch (error) {
       toast(error instanceof Error ? error.message : "Iuran gagal disimpan.", "error");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function handleToggleExcluded(member: MemberView, excluded: boolean) {
+    if (busyKey) return;
+    setBusyKey(`excluded:${member.id}`);
+
+    try {
+      const form = new FormData();
+      form.set("excluded", String(excluded));
+
+      const body = await postMemberAction(
+        `/api/members/${member.id}/excluded-htm`,
+        form,
+        goToLogin,
+      );
+      updateMember(body.member);
+      toast(
+        excluded
+          ? `${member.name} ditandai tidak wajib HTM.`
+          : `Tanda tidak wajib HTM ${member.name} dibatalkan.`,
+      );
+    } catch (error) {
+      toast(
+        error instanceof Error ? error.message : "Tanda tidak wajib HTM gagal disimpan.",
+        "error",
+      );
     } finally {
       setBusyKey(null);
     }
@@ -404,6 +441,7 @@ export function MembersClient({
               onConfirm={(target) => setPaymentTarget({ member: target, action: "CONFIRM" })}
               onReset={(target) => setResetTarget(target)}
               onToggleIuran={handleToggleIuran}
+              onToggleExcluded={handleToggleExcluded}
             />
           ))}
         </ul>
@@ -460,6 +498,7 @@ function MemberRow({
   onConfirm,
   onReset,
   onToggleIuran,
+  onToggleExcluded,
 }: {
   member: MemberView;
   htmAmount: number;
@@ -468,10 +507,17 @@ function MemberRow({
   onConfirm: (member: MemberView) => void;
   onReset: (member: MemberView) => void;
   onToggleIuran: (member: MemberView, paymentType: IuranType, enabled: boolean) => void;
+  onToggleExcluded: (member: MemberView, excluded: boolean) => void;
 }) {
   const status = STATUS_META[member.htmStatus];
   const remaining = Math.max(0, htmAmount - member.htmPaidAmount);
   const percentage = htmAmount > 0 ? (member.htmPaidAmount / htmAmount) * 100 : 0;
+  const canToggleExcluded = canToggleHtmExclusion(member);
+  const statusBadge = member.excludedFromHtm ? (
+    <StatusBadge tone="neutral">Tidak wajib HTM</StatusBadge>
+  ) : (
+    <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+  );
 
   return (
     <li className="rounded-card border border-line bg-surface px-3 py-3 sm:px-4">
@@ -484,14 +530,10 @@ function MemberRow({
             <p className="truncate font-semibold text-ink">{member.name}</p>
             <p className="truncate text-sm text-muted">{member.division ?? "Tanpa bidang"}</p>
           </div>
-          <span className="lg:hidden">
-            <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-          </span>
+          <span className="lg:hidden">{statusBadge}</span>
         </div>
 
-        <div className="hidden lg:block">
-          <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-        </div>
+        <div className="hidden lg:block">{statusBadge}</div>
 
         <div>
           <div className="flex items-center justify-between gap-2 text-sm lg:flex-col lg:items-start lg:gap-0">
@@ -503,7 +545,9 @@ function MemberRow({
           <div className="mt-1.5">
             <Progress value={percentage} label={`Pembayaran HTM ${member.name}`} />
           </div>
-          {remaining > 0 ? (
+          {member.excludedFromHtm ? (
+            <p className="mt-1 text-sm text-muted">Tidak ditagihkan HTM</p>
+          ) : remaining > 0 ? (
             <p className="mt-1 font-mono text-sm tabular-nums text-muted">
               Kurang {formatRupiah(remaining)}
             </p>
@@ -539,8 +583,22 @@ function MemberRow({
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-2">
-          {member.htmStatus === "PENDING_VERIFICATION" ? (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {canToggleExcluded ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busyKey !== null}
+              onClick={() => onToggleExcluded(member, !member.excludedFromHtm)}
+            >
+              {busyKey === `excluded:${member.id}`
+                ? "Menyimpan…"
+                : member.excludedFromHtm
+                  ? "Batalkan tanda"
+                  : "Tandai tidak wajib HTM"}
+            </Button>
+          ) : null}
+          {member.excludedFromHtm ? null : member.htmStatus === "PENDING_VERIFICATION" ? (
             <>
               <Button size="sm" onClick={() => onConfirm(member)}>
                 Konfirmasi

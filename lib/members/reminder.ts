@@ -6,6 +6,7 @@ export type ReminderMember = {
   role: string;
   htmStatus: string;
   htmPaidAmount: number;
+  excludedFromHtm: boolean;
   rabes1Paid: boolean;
   rabes2Paid: boolean;
   ratekPaid: boolean;
@@ -32,8 +33,9 @@ function unpaidIuran(member: ReminderMember): string[] {
  * Semua nominal memakai format Rupiah dan dikelompokkan per jenis tunggakan.
  */
 export function buildArrearsReminder(members: ReminderMember[], htmAmount: number): string {
-  const panitia = members.filter((member) => member.role === "panitia");
-  const peserta = members.filter((member) => member.role === "peserta");
+  const billedMembers = members.filter((member) => !member.excludedFromHtm);
+  const panitia = billedMembers.filter((member) => member.role === "panitia");
+  const peserta = billedMembers.filter((member) => member.role === "peserta");
 
   const htmPanitia = outstandingHtm(panitia, htmAmount);
   const htmPeserta = outstandingHtm(peserta, htmAmount);

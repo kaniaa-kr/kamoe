@@ -157,8 +157,13 @@ export const iuranRequestSchema = z
     }
   });
 
+export const excludedHtmRequestSchema = z.object({
+  excluded: z.preprocess(optionalBoolean, z.boolean()),
+});
+
 export type HtmRequest = z.infer<typeof htmRequestSchema>;
 export type IuranRequest = z.infer<typeof iuranRequestSchema>;
+export type ExcludedHtmRequest = z.infer<typeof excludedHtmRequestSchema>;
 
 export function zodDetails(error: z.ZodError): { path: string; message: string }[] {
   return error.issues.map((issue) => ({
