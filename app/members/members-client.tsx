@@ -70,7 +70,19 @@ type ApiResponse = {
   issues?: { path: string; message: string }[];
 };
 
-type StatusFilter = "ALL" | HtmStatus;
+type StatusFilter = "ALL" | "EXCLUDED" | HtmStatus;
+
+export function filterMembersByStatus<T extends { htmStatus: string; excludedFromHtm: boolean }>(
+  members: readonly T[],
+  statusFilter: StatusFilter,
+): T[] {
+  return members.filter((member) => {
+    if (statusFilter === "EXCLUDED") return member.excludedFromHtm;
+    if (statusFilter === "UNPAID") return isHtmUnpaid(member);
+    if (statusFilter === "ALL") return true;
+    return member.htmStatus === statusFilter;
+  });
+}
 
 const STATUS_META: Record<
   HtmStatus,
@@ -94,6 +106,7 @@ const STATUS_FILTERS: ReadonlyArray<{ value: StatusFilter; label: string }> = [
   { value: "PARTIAL", label: "Kurang bayar" },
   { value: "PAID", label: "Lunas" },
   { value: "PENDING_VERIFICATION", label: "Menunggu dicek" },
+  { value: "EXCLUDED", label: "Tidak wajib HTM" },
 ];
 
 async function postMemberAction(
@@ -202,6 +215,7 @@ export function MembersClient({
       partial: tabMembers.filter((member) => member.htmStatus === "PARTIAL").length,
       unpaid: tabMembers.filter(isHtmUnpaid).length,
       pending: tabMembers.filter((member) => member.htmStatus === "PENDING_VERIFICATION").length,
+      excluded: tabMembers.filter((member) => member.excludedFromHtm).length,
     }),
     [tabMembers],
   );
@@ -212,12 +226,7 @@ export function MembersClient({
 
   const visibleMembers = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    return tabMembers.filter((member) => {
-      if (statusFilter === "UNPAID") {
-        if (!isHtmUnpaid(member)) return false;
-      } else if (statusFilter !== "ALL" && member.htmStatus !== statusFilter) {
-        return false;
-      }
+    return filterMembersByStatus(tabMembers, statusFilter).filter((member) => {
       if (!normalizedQuery) return true;
       return (
         member.name.toLowerCase().includes(normalizedQuery) ||
@@ -331,9 +340,10 @@ export function MembersClient({
           <SummaryStat label="Kurang bayar" value={summary.partial} tone="warning" />
           <SummaryStat label="Belum bayar" value={summary.unpaid} tone="danger" />
         </div>
-        {summary.pending > 0 ? (
-          <p className="mt-2 text-sm text-muted">{summary.pending} anggota menunggu dicek.</p>
-        ) : null}
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+          {summary.pending > 0 ? <span>{summary.pending} anggota menunggu dicek.</span> : null}
+          <span>Tidak wajib HTM: {summary.excluded}</span>
+        </div>
 
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
@@ -514,14 +524,18 @@ function MemberRow({
   const percentage = htmAmount > 0 ? (member.htmPaidAmount / htmAmount) * 100 : 0;
   const canToggleExcluded = canToggleHtmExclusion(member);
   const statusBadge = member.excludedFromHtm ? (
-    <StatusBadge tone="neutral">Tidak wajib HTM</StatusBadge>
+    <StatusBadge tone="neutral" className="whitespace-nowrap">
+      Tidak wajib HTM
+    </StatusBadge>
   ) : (
-    <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+    <StatusBadge tone={status.tone} className="whitespace-nowrap">
+      {status.label}
+    </StatusBadge>
   );
 
   return (
     <li className="rounded-card border border-line bg-surface px-3 py-3 sm:px-4">
-      <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-[minmax(0,1.7fr)_7rem_10.5rem_10.5rem_7.5rem] lg:items-center lg:gap-4">
+      <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-[minmax(0,1.5fr)_7.5rem_9.5rem_15rem_11rem] lg:items-center lg:gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary">
             {initialsOf(member.name)}
@@ -554,7 +568,7 @@ function MemberRow({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 lg:gap-1">
           {member.role === "panitia" ? (
             IURAN_ITEMS.map((item) => {
               const paid = member[item.key];
@@ -567,7 +581,7 @@ function MemberRow({
                   disabled={busyKey !== null}
                   onClick={() => onToggleIuran(member, item.type, !paid)}
                   className={cn(
-                    "inline-flex h-11 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                    "inline-flex h-11 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 lg:px-2",
                     paid
                       ? "border-success/30 bg-success-soft text-success"
                       : "border-line bg-surface text-muted hover:text-ink",
@@ -583,12 +597,13 @@ function MemberRow({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2 lg:min-w-0 lg:flex-col lg:items-end lg:gap-1.5">
           {canToggleExcluded ? (
             <Button
               size="sm"
               variant="secondary"
               disabled={busyKey !== null}
+              className="whitespace-nowrap lg:w-full"
               onClick={() => onToggleExcluded(member, !member.excludedFromHtm)}
             >
               {busyKey === `excluded:${member.id}`
@@ -600,15 +615,29 @@ function MemberRow({
           ) : null}
           {member.excludedFromHtm ? null : member.htmStatus === "PENDING_VERIFICATION" ? (
             <>
-              <Button size="sm" onClick={() => onConfirm(member)}>
+              <Button
+                size="sm"
+                className="whitespace-nowrap lg:w-full"
+                onClick={() => onConfirm(member)}
+              >
                 Konfirmasi
               </Button>
-              <Button size="sm" variant="dangerGhost" onClick={() => onReset(member)}>
+              <Button
+                size="sm"
+                variant="dangerGhost"
+                className="whitespace-nowrap lg:w-full"
+                onClick={() => onReset(member)}
+              >
                 Reset
               </Button>
             </>
           ) : member.htmStatus !== "PAID" ? (
-            <Button size="sm" variant="soft" onClick={() => onPay(member)}>
+            <Button
+              size="sm"
+              variant="soft"
+              className="whitespace-nowrap lg:w-full"
+              onClick={() => onPay(member)}
+            >
               Catat bayar
             </Button>
           ) : (

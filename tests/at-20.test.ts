@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
 import { POST as excludedHtmRoute } from "../app/api/members/[id]/excluded-htm/route";
+import { filterMembersByStatus } from "../app/members/members-client";
 import { auditLogs, members, transactions } from "../lib/db/schema";
 import { canToggleHtmExclusion, isHtmUnpaid } from "../lib/members/excluded";
 import { buildArrearsReminder } from "../lib/members/reminder";
@@ -74,6 +75,23 @@ describe("AT-20 — penanda tidak wajib HTM", () => {
 
     const unpaid = list.filter(isHtmUnpaid).map((member) => member.name);
     expect(unpaid).toEqual(["Budi Wajib"]);
+  });
+
+  it("memisahkan filter Tidak wajib HTM dari filter Belum bayar", () => {
+    const list = [
+      { name: "Excluded Unpaid", htmStatus: "UNPAID", excludedFromHtm: true },
+      { name: "Excluded Paid", htmStatus: "PAID", excludedFromHtm: true },
+      { name: "Biasa Unpaid", htmStatus: "UNPAID", excludedFromHtm: false },
+      { name: "Biasa Paid", htmStatus: "PAID", excludedFromHtm: false },
+    ];
+
+    expect(filterMembersByStatus(list, "EXCLUDED").map((member) => member.name)).toEqual([
+      "Excluded Unpaid",
+      "Excluded Paid",
+    ]);
+    expect(filterMembersByStatus(list, "UNPAID").map((member) => member.name)).toEqual([
+      "Biasa Unpaid",
+    ]);
   });
 
   it("hanya mengaktifkan tombol penanda untuk UNPAID tanpa DEBET HTM aktif", () => {
