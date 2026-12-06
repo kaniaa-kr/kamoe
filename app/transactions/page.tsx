@@ -27,36 +27,39 @@ export default async function TransactionsPage({
   const tambah = Array.isArray(params.tambah) ? params.tambah[0] : params.tambah;
 
   const db = getDb();
-  const settings = await getAppSettings(db);
-  const phaseCode = Number.parseInt(settings.activePhaseCode, 10);
-
-  const [walletBalances, walletTransfers, budgetRows, transactionRows] = await Promise.all([
-    getWalletBalances(db),
-    listWalletTransfers(db),
-    db
+  const settingsPromise = getAppSettings(db);
+  const budgetRowsPromise = settingsPromise.then((settings) => {
+    const phaseCode = Number.parseInt(settings.activePhaseCode, 10);
+    return db
       .select()
       .from(budgetItems)
       .where(eq(budgetItems.phaseCode, phaseCode))
-      .orderBy(asc(budgetItems.division), asc(budgetItems.itemName)),
-    db
-      .select()
-      .from(transactions)
-      .where(eq(transactions.isDeleted, false))
-      .orderBy(desc(transactions.transactionDate), desc(transactions.createdAt)),
-  ]);
+      .orderBy(asc(budgetItems.division), asc(budgetItems.itemName));
+  });
 
-  const itemRows =
-    transactionRows.length > 0
-      ? await db
-          .select()
-          .from(transactionItems)
-          .where(
-            inArray(
-              transactionItems.transactionId,
-              transactionRows.map((transaction) => transaction.id),
-            ),
-          )
-      : [];
+  const [walletBalances, walletTransfers, budgetRows, transactionRows, itemRows] =
+    await Promise.all([
+      getWalletBalances(db),
+      listWalletTransfers(db),
+      budgetRowsPromise,
+      db
+        .select()
+        .from(transactions)
+        .where(eq(transactions.isDeleted, false))
+        .orderBy(desc(transactions.transactionDate), desc(transactions.createdAt)),
+      db
+        .select()
+        .from(transactionItems)
+        .where(
+          inArray(
+            transactionItems.transactionId,
+            db
+              .select({ id: transactions.id })
+              .from(transactions)
+              .where(eq(transactions.isDeleted, false)),
+          ),
+        ),
+    ]);
 
   const budgetViews: BudgetItemView[] = budgetRows.map((item) => ({
     id: item.id,
