@@ -535,7 +535,7 @@ function MemberRow({
 
   return (
     <li className="rounded-card border border-line bg-surface px-3 py-3 sm:px-4">
-      <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-[minmax(0,1.5fr)_7.5rem_9.5rem_15rem_11rem] lg:items-center lg:gap-4">
+      <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-[minmax(0,1.4fr)_7rem_minmax(12rem,1fr)_10rem] lg:items-center lg:gap-x-4 lg:gap-y-2.5">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary">
             {initialsOf(member.name)}
@@ -549,7 +549,7 @@ function MemberRow({
 
         <div className="hidden lg:block">{statusBadge}</div>
 
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center justify-between gap-2 text-sm lg:flex-col lg:items-start lg:gap-0">
             <span className="text-muted">HTM</span>
             <span className="whitespace-nowrap font-mono font-medium tabular-nums text-ink">
@@ -568,9 +568,10 @@ function MemberRow({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 lg:gap-1">
-          {member.role === "panitia" ? (
-            IURAN_ITEMS.map((item) => {
+        {member.role === "panitia" ? (
+          <div className="flex flex-wrap items-center gap-2 lg:col-span-4 lg:row-start-2 lg:pl-13">
+            <span className="text-sm text-muted">Iuran rapat</span>
+            {IURAN_ITEMS.map((item) => {
               const paid = member[item.key];
               const busy = busyKey === `iuran:${member.id}:${item.type}`;
               return (
@@ -581,7 +582,7 @@ function MemberRow({
                   disabled={busyKey !== null}
                   onClick={() => onToggleIuran(member, item.type, !paid)}
                   className={cn(
-                    "inline-flex h-11 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 lg:px-2",
+                    "inline-flex h-11 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 lg:h-9 lg:px-2.5",
                     paid
                       ? "border-success/30 bg-success-soft text-success"
                       : "border-line bg-surface text-muted hover:text-ink",
@@ -591,13 +592,11 @@ function MemberRow({
                   {busy ? "Menyimpan…" : item.label}
                 </button>
               );
-            })
-          ) : (
-            <span className="text-sm text-muted">Iuran rapat khusus panitia</span>
-          )}
-        </div>
+            })}
+          </div>
+        ) : null}
 
-        <div className="flex flex-wrap items-center justify-end gap-2 lg:min-w-0 lg:flex-col lg:items-end lg:gap-1.5">
+        <div className="flex flex-wrap items-center justify-end gap-2 lg:col-start-4 lg:row-start-1 lg:min-w-0 lg:flex-col lg:items-end lg:gap-1.5">
           {canToggleExcluded ? (
             <Button
               size="sm"
