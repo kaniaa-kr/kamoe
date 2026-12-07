@@ -430,3 +430,5 @@ Pembagian Acceptance Test ke dalam gerbang fase (Fase 1/2/3) didefinisikan di `A
 **Perilaku:** Nilai default `FALSE` berarti semua anggota yang sudah ada tetap diwajibkan HTM. Anggota dengan `excluded_from_htm = TRUE` tidak masuk teks tagihan WhatsApp dan tidak dihitung sebagai "belum bayar", tetapi tetap tampil di daftar anggota dengan label "Tidak wajib HTM".
 
 **Batas:** Kolom ini tidak mengubah `htm_status`, tidak mengubah `htm_paid_amount`, dan tidak mengubah logika transaksi `DEBET` maupun `syncMemberCache`. Penanda hanya boleh dipasang atau dibatalkan untuk anggota dengan `htm_status = 'UNPAID'` yang belum memiliki transaksi `DEBET` HTM aktif.
+
+Addendum: Tagihan untuk anggota tidak wajib HTM (6 Desember 2026). Anggota dengan excluded_from_htm = TRUE tidak ditagih HTM, tetapi tetap ditagih iuran yang belum dibayar (Rabes 1, Rabes 2, Ratek). Disetujui oleh Kaniaa, 6 Desember 2026.

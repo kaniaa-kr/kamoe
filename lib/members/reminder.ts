@@ -33,12 +33,17 @@ function unpaidIuran(member: ReminderMember): string[] {
  * Semua nominal memakai format Rupiah dan dikelompokkan per jenis tunggakan.
  */
 export function buildArrearsReminder(members: ReminderMember[], htmAmount: number): string {
-  const billedMembers = members.filter((member) => !member.excludedFromHtm);
-  const panitia = billedMembers.filter((member) => member.role === "panitia");
-  const peserta = billedMembers.filter((member) => member.role === "peserta");
+  const panitia = members.filter((member) => member.role === "panitia");
+  const peserta = members.filter((member) => member.role === "peserta");
 
-  const htmPanitia = outstandingHtm(panitia, htmAmount);
-  const htmPeserta = outstandingHtm(peserta, htmAmount);
+  const htmPanitia = outstandingHtm(
+    panitia.filter((member) => !member.excludedFromHtm),
+    htmAmount,
+  );
+  const htmPeserta = outstandingHtm(
+    peserta.filter((member) => !member.excludedFromHtm),
+    htmAmount,
+  );
   const iuranPanitia = panitia
     .map((member) => ({ member, unpaid: unpaidIuran(member) }))
     .filter((entry) => entry.unpaid.length > 0)

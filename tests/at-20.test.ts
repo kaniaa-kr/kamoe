@@ -45,8 +45,18 @@ describe("AT-20 — penanda tidak wajib HTM", () => {
     expect(rows[0]?.column_default).toContain("false");
   });
 
-  it("tidak memasukkan anggota excluded ke tagihan WhatsApp dan hitungan belum bayar", async () => {
-    const excluded = await insertMember({
+  it("menagih iuran panitia excluded tanpa menagih HTM", async () => {
+    const excludedDenganIuran = await insertMember({
+      name: "Grey",
+      role: "panitia",
+      htmStatus: "UNPAID",
+      htmPaidAmount: 0,
+      excludedFromHtm: true,
+      rabes1Paid: false,
+      rabes2Paid: true,
+      ratekPaid: true,
+    });
+    const excludedLunas = await insertMember({
       name: "Zulaikha Tidak Wajib",
       role: "peserta",
       htmStatus: "UNPAID",
@@ -67,11 +77,20 @@ describe("AT-20 — penanda tidak wajib HTM", () => {
       ratekPaid: true,
     });
 
-    const list = [excluded, billed];
+    const list = [excludedDenganIuran, excludedLunas, billed];
     const reminder = buildArrearsReminder(list, 85_000);
 
-    expect(reminder).toContain("Budi Wajib");
-    expect(reminder).not.toContain("Zulaikha Tidak Wajib");
+    expect(reminder).toBe(
+      [
+        "*Daftar Tunggakan Kamoe — PARTISI 2026*",
+        "",
+        "*Iuran Rapat Panitia (1)*",
+        "1. Grey — Rabes 1",
+        "",
+        "*HTM Peserta (1)*",
+        "1. Budi Wajib — sisa Rp 85.000",
+      ].join("\n"),
+    );
 
     const unpaid = list.filter(isHtmUnpaid).map((member) => member.name);
     expect(unpaid).toEqual(["Budi Wajib"]);
